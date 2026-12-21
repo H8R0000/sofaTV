@@ -1,0 +1,26 @@
+# Локальные настройки и ключи
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Зависимости и результаты сборки
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Личная медиатека и данные сервера
+media/
+uploads/
+*.mp4
+*.mkv
+*.webm
+*.mov
+*.avi
+*.m4v
+*.sqlite*
+*.db
+*.db-*

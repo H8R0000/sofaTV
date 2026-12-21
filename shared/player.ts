@@ -1,0 +1,81 @@
+import { positionAt, type Playback } from './playback.ts'
+
+export interface VideoPlayer {
+  play(): Promise<void>
+  pause(): void
+  seek(seconds: number): void
+  getCurrentTime(): number
+  getDuration(): number
+  isPlaying(): boolean
+  isReady(): boolean
+}
+
+export async function matchesCopy(file:Blob, bytes:number, read:(range:string)=>Promise<Response>) {
+  if (!bytes || file.size!==bytes) return false
+  const length = Math.min(16384,bytes)
+  for (const start of new Set([0,bytes-length])) {
+    const response = await read('bytes='+start+'-'+(start+length-1))
+    if (response.status!==206) {
+      await response.body?.cancel()
+      return false
+    }
+    const sample = new Uint8Array(await response.arrayBuffer())
+    const local = new Uint8Array(await file.slice(start,start+length).arrayBuffer())
+    if (sample.length!==length || !sample.every((b,i)=>b===local[i])) return false
+  }
+  return true
+}
+
+export function adjustMp4Rate(el:HTMLVideoElement,target:number) {
+  let rate = 1
+  if (!el.paused && !el.seeking && Math.abs(target-el.currentTime)>1) {
+    for (let i=0;i<el.buffered.length;i++) {
+      if (el.buffered.start(i)<=el.currentTime && el.buffered.end(i)-el.currentTime>=5) {
+        rate = target>el.currentTime ? 1.03 : 0.97
+        break
+      }
+    }
+  }
+  if (el.playbackRate!==rate) el.playbackRate=rate
+}
+
+export function htmlPlayer(el: HTMLVideoElement): VideoPlayer {
+  return {
+    play: () => el.play(), pause: () => el.pause(),
+    seek: seconds => { el.currentTime = seconds },
+    getCurrentTime: () => el.currentTime, getDuration: () => el.duration,
+    isPlaying: () => !el.paused, isReady: () => Number.isFinite(el.duration)
+  }
+}
+
+const corrections = new WeakMap<VideoPlayer, {direction:number, until:number}>()
+const applied = new WeakMap<VideoPlayer,number>()
+
+export function markApplied(player:VideoPlayer, state:Playback) {
+  applied.set(player,state.revision)
+}
+
+export async function syncPlayer(player: VideoPlayer, state: Playback, now: number, explicit: boolean | 'retry' = false) {
+  if (!player.isReady()) {
+    corrections.delete(player)
+    applied.delete(player)
+    return
+  }
+  // A new room command takes precedence over delayed iframe events.
+  const fresh = applied.get(player) !== state.revision
+  markApplied(player,state)
+  const pause = !state.playing || positionAt(state, now) >= player.getDuration()
+  if (pause && (player.isPlaying() || (fresh && state.action === 'pause'))) player.pause()
+  const target = Math.min(positionAt(state, now), player.getDuration())
+  const delta = target - player.getCurrentTime()
+  const last = corrections.get(player) ?? {direction:0, until:0}
+  const direction = Math.abs(delta) > 1 && now >= last.until ? Math.sign(delta) : 0
+  if (explicit || !state.playing || (direction && direction === last.direction)) {
+    const tolerance = explicit === true ? 0.01 : state.playing ? 1 : 0.25
+    if (Math.abs(delta) > tolerance) player.seek(target)
+    corrections.set(player, {direction:0, until:now + 5000})
+  } else {
+    corrections.set(player, {...last, direction})
+  }
+  if (!pause && (!player.isPlaying() || (fresh && state.action === 'play'))) await player.play()
+}

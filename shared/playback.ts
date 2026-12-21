@@ -1,0 +1,39 @@
+export type Playback = {
+  playing: boolean
+  position: number
+  updatedAt: number
+  revision: number
+  action?: Command['type']
+}
+export type Command = { type: 'play' | 'pause' } | { type: 'seek', position: number }
+export type Progress = { position: number, watchedAt: number, title?: string }
+export type Movie = { id: string, title: string, progress?: Progress, rutube?: string, saved?: boolean, poster?:string, bytes?:number }
+export type Snapshot = { state: Playback, serverNow:number, names:string[], viewers: number, current: string | null, movies: Movie[] }
+
+export function localPlayback(state:Playback, serverNow:number, now:number):Playback {
+  return {...state, updatedAt:now - (serverNow - state.updatedAt)}
+}
+
+export const initial: Playback = { playing: false, position: 0, updatedAt: 0, revision: 0 }
+
+export function positionAt(state: Playback, now: number) {
+  return state.position + (state.playing ? Math.max(0, now - state.updatedAt) / 1000 : 0)
+}
+
+export function isNewer(current: Playback | null, incoming: Playback) {
+  return !current || incoming.revision > current.revision
+}
+
+export function applyCommand(state: Playback, input: unknown, now: number): Playback {
+  if (!input || typeof input !== 'object' || !('type' in input)) return state
+  let position = positionAt(state, now)
+  let playing = state.playing
+  if (input.type === 'seek') {
+    if (!('position' in input) || typeof input.position !== 'number'
+      || !Number.isFinite(input.position) || input.position < 0) return state
+    position = input.position
+  } else if (input.type === 'play' || input.type === 'pause') {
+    playing = input.type === 'play'
+  } else return state
+  return { position, playing, updatedAt: now, revision: state.revision + 1, action:input.type }
+}
