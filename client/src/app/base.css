@@ -1,0 +1,19 @@
+* { box-sizing:border-box }
+:root { color-scheme:dark; --violet:#b69aff; --muted:#ada9bf; --line:#ffffff17; --fill:#1b1926 }
+body { color:#f8f7ff; font:16px "Segoe UI",sans-serif; background:radial-gradient(ellipse at 70% 0%,#201835,transparent 58%),#0e0d16; min-height:100vh }
+main { width:min(91%,1440px); margin:auto; padding-bottom:60px }
+header,.bar,.row,small,button,a,.eyebrow,.tools,.search,.actions,.runtime,.settings label { display:flex; align-items:center; gap:9px }
+header { height:80px; gap:24px; border-bottom:1px solid var(--line); margin-bottom:30px }
+a,button,select,input { font:inherit; color:inherit }
+button,a,select { cursor:pointer; padding:10px 12px; font-size:14px; font-weight:600; background:none; border:none; border-radius:11px; text-decoration:none }
+a:hover,button:hover { background:#ffffff0b; color:white }
+:focus-visible { outline:2px solid var(--violet); outline-offset:3px }
+button:disabled { opacity:.5; cursor:default }
+svg { flex-shrink:0 }
+.brand { font-size:26px; letter-spacing:-1px; gap:0; padding:6px 0; font-weight:750 }
+.brand:hover { background:none }
+.brand span,.brand svg,.eyebrow,.gear:hover,nav a[aria-current] { color:var(--violet) }
+.brand svg { margin-right:10px }
+
+small,.runtime,p,.gear { color:var(--muted) }
+.dashboard { display:flex; flex-direction:column }

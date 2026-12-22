@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { createApp } from './app.ts'
+import { qbit } from './downloads/qbit.ts'
 import { randomBytes } from 'node:crypto'
 import { networkInterfaces } from 'node:os'
 
@@ -20,7 +21,7 @@ if (lan && (!Object.values(networkInterfaces()).flat().some(a=>a?.address===host
   throw new Error('Укажите IPv4 домашнего адаптера после npm.cmd run lan --')
 }
 const token = lan ? randomBytes(16).toString('base64url') : ''
-const app = createApp(folder,serve ? {host:dns,https:true} : lan ? {host:host+':'+port,token} : undefined)
+const app = createApp(folder,serve ? {host:dns,https:true} : lan ? {host:host+':'+port,token} : undefined, undefined, {api:qbit()})
 if (dev) {
   app.addHook('onResponse', async (request, reply) => {
     console.log(request.method, request.routeOptions.url, reply.statusCode, Math.round(reply.elapsedTime), 'мс')

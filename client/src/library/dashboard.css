@@ -1,0 +1,35 @@
+.storage { order:-1; display:flex; align-items:center; gap:14px; padding:14px 18px; margin-bottom:26px; background:var(--fill); border:1px solid var(--line); border-radius:14px; color:var(--violet) }
+.storage div { flex:1 }
+.storage small { flex-wrap:wrap; justify-content:space-between; margin-bottom:9px }
+.storage b { color:#eeeaf9; font-weight:500; font-variant-numeric:tabular-nums }
+.storage.low small,.storage.low svg { color:#ffbd80 }
+.storage.low progress { --violet:#ffb664 }
+.catalogDialog { background:var(--fill); color:white; width:min(460px,92vw); max-height:80dvh; padding:0; border-radius:18px; border:1px solid #ffffff23; box-shadow:0 20px 70px #0007 }
+.catalogDialog::backdrop { background:#060611b8; backdrop-filter:blur(4px) }
+.catalogDialog>div { padding:22px; overflow-wrap:anywhere }
+.dialogTitle h2 { font-size:22px }
+.dialogTitle button { color:var(--muted); padding:6px }
+.seasons { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px }
+.seasons [aria-pressed=true] { color:#e7dcff; background:#513589 }
+.pickRow { width:100%; min-height:54px; text-align:left; border-top:1px solid var(--line); border-radius:0 }
+.pickRow small { margin-left:auto; font-size:13px; font-weight:400 }
+.pickRow svg { color:var(--violet) }
+.emptyLibrary { background:var(--fill); text-align:center; padding:32px; border:1px dashed #ffffff24; border-radius:14px }
+.length svg { vertical-align:middle }
+.dashboard .tools { row-gap:12px }
+.jobs { margin:0 0 18px; border:1px solid var(--line); background:var(--fill); border-radius:12px; padding:4px 14px }
+.jobs>div { display:flex; align-items:center; gap:12px; min-height:44px; font-size:14px }
+.jobs>div+div { border-top:1px solid var(--line) }
+.jobs small { margin-left:auto; flex:none; color:var(--violet) }
+.jobs button { padding:6px; font-size:13px }
+@media(max-width:600px) {
+  .jobs>div { flex-wrap:wrap; padding:10px 0; gap:6px }
+  .jobs .title { width:100% }
+  .jobs small { margin:0 auto 0 0 }
+}
+@media(max-width:620px) {
+  .dashboard .tools .search { order:4; flex:1; min-width:125px }
+  .dashboard .search input { width:100%; min-width:0 }
+  .dashboard .tools h2 { font-size:20px }
+  .dashboard .upload { padding:10px }
+}

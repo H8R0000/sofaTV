@@ -1,0 +1,32 @@
+import type { FastifyInstance } from 'fastify'
+import { lstat } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import type { Library } from './library.ts'
+
+export function registerVideo(app: FastifyInstance, library: Library) {
+  const {folder, files, storage} = library
+  app.get('/video/storage',async(_,reply)=>reply.header('Cache-Control','no-store').send(storage()))
+  app.get<{Params:{id:string,part:string}}>('/video/:id/stream/:part',async(request,reply)=>{
+    const {id,part}=request.params
+    const name=files.get(id)
+    if (!name || !library.movies.find(m=>m.id===id)?.stream ||
+      !/^(?:master\.m3u8|(?:v|a\d+)(?:\.m3u8|-init\.mp4|-\d+\.m4s))$/.test(part))
+      return reply.code(404).send()
+    const root=resolve(folder,name+'.hls')
+    if (!(await lstat(resolve(root,part)).catch(()=>null))?.isFile()) return reply.code(404).send()
+    const type=part.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : part.startsWith('a') ? 'audio/mp4' : 'video/mp4'
+    return reply.header('Cache-Control','no-store').type(type).sendFile(part,root)
+  })
+  app.get<{Params:{id:string,code:string}}>('/video/:id/subtitles/:code',async(request,reply)=>{
+    const {id,code}=request.params
+    const name=files.get(id)
+    if (!name || !library.movies.find(m=>m.id===id)?.subtitles?.some(track=>track===code))
+      return reply.code(404).send()
+    return reply.header('Cache-Control','no-store').type('text/vtt; charset=utf-8').sendFile(name+'.'+code+'.vtt',folder)
+  })
+  app.get<{Params:{id:string}}>('/video/:id', async (request, reply) => {
+    const name = files.get(request.params.id)
+    if (!name) return reply.code(404).send()
+    return reply.header('Cache-Control', 'no-store').type('video/mp4').sendFile(name, folder)
+  })
+}

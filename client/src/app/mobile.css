@@ -1,0 +1,32 @@
+@media(max-width:980px){
+  header { gap:12px }
+
+  .movies { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
+@media(max-width:800px){
+  header { flex-wrap:wrap; height:auto; padding-top:14px; margin-bottom:18px; gap:8px }
+  .brand { margin-right:auto; font-size:21px }
+  .brand svg { width:25px; margin-right:5px }
+
+  .copy { width:100%; padding:28px 6% }
+  .hero { min-height:315px }
+  .hero .frame { width:100% }
+  .hero::after { background:linear-gradient(65deg,#100b21f5,#2013348c) }
+  .movies { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 12px }
+  .search { order:4; flex:1 }
+  .search input { width:100%; min-width:0 }
+  select { order:5 }
+  .upload { padding:11px; font-size:13px }
+  .tools { gap:4px; row-gap:12px }
+  h2 { font-size:20px }
+  .screen { height:auto; min-height:270px }
+  .screen video { aspect-ratio:16/9 }
+  .controls { padding:10px }
+  .row input,.history small { display:none }
+  .row button { padding:3px }
+  .row svg { width:18px }
+  time { font-size:11px; margin-left:2px }
+  .bar h1 { font-size:18px }
+  .movie { font-size:14px }
+  .library,.history { margin-top:22px }
+}

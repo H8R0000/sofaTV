@@ -34,6 +34,46 @@ async function setup(t: TestContext, lan?:Parameters<typeof createApp>[1]) {
   return {app, dir, connect}
 }
 
+test('lobby imports nested MP4 and lists unprepared MKV without serving it',async t=>{
+  const {connect,dir,app}=await setup(t)
+  const a=await connect(headers,'')
+  await mkdir(join(dir,'Season'))
+  await writeFile(join(dir,'Season','Night.S01E01.mp4'),'playable')
+  await writeFile(join(dir,'Season','Night.S01E02.mkv'),'original')
+  await mkdir(join(dir,'hidden.mp4.hls'))
+  await writeFile(join(dir,'hidden.mp4.hls','v-init.mp4'),'fragment')
+  const next=a.next()
+  a.send({type:'refresh'})
+  const state=await next
+  assert.equal(state.movies.length,3)
+  const ready=state.movies.find(m=>m.title==='Night.S01E01')!
+  const pending=state.movies.find(m=>m.pending)!
+  assert.equal((await app.inject({url:'/video/'+ready.id,headers})).body,'playable')
+  assert.equal((await app.inject({url:'/video/'+pending.id,headers})).statusCode,404)
+  const b=await connect()
+  b.send({type:'select',id:pending.id})
+  const check=b.next()
+  b.send({type:'refresh'})
+  assert.equal((await check).current,null)
+  const disk=(await app.inject({url:'/video/storage',headers})).json()
+  assert.ok(disk.total>0 && disk.free>=0 && disk.free<=disk.total)
+})
+
+test('room picker detects a change before replacing playback',async t=>{
+  const {connect}=await setup(t)
+  const b=await connect()
+  const id=b.snapshot.movies[0].id
+  const chosen=b.next()
+  b.send({type:'select',id,expected:null})
+  await chosen
+  const lobby=await connect(headers,'')
+  assert.equal(lobby.snapshot.rooms[0].current,id)
+  const conflict=b.next()
+  b.send({type:'select',id:null,expected:null})
+  assert.ok('error' in await conflict)
+  assert.equal((await connect()).snapshot.current,id)
+})
+
 test('prepared video exposes only its own HLS playlists and fragments',async t=>{
   const {connect,dir,app}=await setup(t)
   const a=await connect()
@@ -302,6 +342,18 @@ test('library starts without selection, supports refresh and byte ranges', async
   const refresh = a.next()
   a.send({type:'refresh'})
   assert.equal((await refresh).movies.length,2)
+})
+
+test('import from the client preserves the MKV episode number without starting playback',async t=>{
+  const {app,connect}=await setup(t)
+  const a=await connect(headers,'')
+  const next=a.next()
+  const response=await app.inject({method:'PUT',url:'/video',payload:Buffer.from('test'),
+    headers:{...headers,'content-type':'video/x-matroska','x-file-name':'Night.S02E01.mkv'}})
+  assert.equal(response.statusCode,201)
+  const added=(await next).movies.find(m=>m.id===response.json().id)
+  assert.equal(added?.title,'Night.S02E01')
+  assert.equal(added?.pending,true)
 })
 
 test('upload keeps both files and rejects foreign origin', async t => {

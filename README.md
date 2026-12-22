@@ -2,7 +2,8 @@
 
 Self-hosted video rooms with synchronized playback, text chat, and video calls for two. Both participants can play, pause, and seek.
 
-- Upload MP4 files or open public RUTUBE links.
+- Upload MP4 or MKV files, browse series by season, or open public RUTUBE links.
+- Check free space and download selected episodes with optional qBittorrent integration.
 - Resume playback from a shared watch history.
 - Play a local MP4 copy in sync when streaming is slow.
 - Check buffered playback time and choose WebVTT subtitles.
@@ -11,10 +12,10 @@ Self-hosted video rooms with synchronized playback, text chat, and video calls f
 
 ## Quick start
 
-Requires Git and Node.js 24+. On Windows PowerShell, use `npm.cmd` in place of `npm`.
+Requires Git and Node.js 24+. MKV processing requires FFmpeg and ffprobe and removes the server-side MKV after verification. On Windows PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
-git clone --branch v0.4.0 https://github.com/H8R0000/sofaTV.git
+git clone --branch v0.5.0 https://github.com/H8R0000/sofaTV.git
 cd sofaTV
 npm ci
 npm run build

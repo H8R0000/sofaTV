@@ -8,12 +8,3 @@ export function rutubeId(value: unknown): string | null {
     return url.pathname.match(/^\/(?:video|shorts|play\/embed)\/([a-f0-9]{32})\/?$/i)?.[1].toLowerCase() ?? null
   } catch { return null }
 }
-
-export function readEvent(from: string, raw: unknown) {
-  if (from !== origin) return null
-  try {
-    const event = typeof raw === 'string' ? JSON.parse(raw) : raw
-    if (typeof event?.type !== 'string' || !event.type.startsWith('player:')) return null
-    return {type: event.type as string, data: (event.data ?? {}) as Record<string,unknown>}
-  } catch { return null }
-}

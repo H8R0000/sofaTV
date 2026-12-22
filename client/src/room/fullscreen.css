@@ -1,0 +1,35 @@
+/* Keep the player, media streams and chat mounted throughout fullscreen. */
+.roomLayout:fullscreen {
+  display:grid; grid-template-rows:minmax(0,1fr); background:#000; border-radius:0;
+  grid-template-columns:minmax(0,1fr) 1px min(var(--sidebar,310px),32vw);
+}
+.roomLayout:fullscreen :is(.stage,.screen,.roomPanel) {
+  position:relative; top:auto; height:100%; min-height:0; padding:0; border-radius:0;
+}
+.roomLayout:fullscreen :is(.bar,.actions,.memberLine,.audioOptions,.voice,h2,.splitter.chat,.member:not(:has(.camera))) {
+  display:none;
+}
+.roomLayout:fullscreen .roomPanel { display:flex; flex-direction:column; gap:0; background:#111019 }
+.roomLayout:fullscreen .peopleCard { display:contents }
+.roomLayout:fullscreen .member { min-height:0; flex:0 1 auto; aspect-ratio:16/9; width:100%; background:black }
+.roomLayout:fullscreen .camera { height:100%; max-height:none; margin:0; border-radius:0 }
+.roomLayout:fullscreen .chatCard { flex:1 0 min(160px,35%); border:0; border-radius:0; padding:10px; background:transparent }
+.roomLayout:fullscreen .chatLog { border:0 }
+.roomLayout:fullscreen .screen video { object-fit:contain; height:0 }
+@media(hover:hover) {
+  .roomLayout:fullscreen .controls {
+    position:absolute; inset:auto 0 0; transform:translateY(calc(100% - 14px)); opacity:0;
+    transition:transform .18s ease-out,opacity .18s;
+  }
+  .roomLayout:fullscreen .controls:is(:hover,:has(:focus-visible),:has(.playerMenu:not([hidden])),:has([role=status]),:has([role=alert])) {
+    transform:none; opacity:1;
+  }
+}
+@media(max-width:700px) and (orientation:portrait) {
+  .roomLayout:fullscreen { grid-template-columns:100%; grid-template-rows:55% 45% }
+  .roomLayout:fullscreen .roomPanel { grid-area:2/1; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:minmax(0,1fr) minmax(120px,50%) }
+  .roomLayout:fullscreen .member { height:100%; min-width:0; aspect-ratio:auto }
+  .roomLayout:fullscreen .chatCard { grid-column:1/-1 }
+  .roomLayout:fullscreen .chatCard:only-child,
+  .roomLayout:fullscreen .roomPanel:not(:has(.camera)) .chatCard { grid-row:1/-1 }
+}

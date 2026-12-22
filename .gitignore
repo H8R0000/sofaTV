@@ -7,13 +7,14 @@
 
 # Зависимости и результаты сборки
 node_modules/
+.local-bin/
 dist/
 coverage/
 *.tsbuildinfo
 *.log
 
 # Личная медиатека и данные сервера
-media/
+/media/
 uploads/
 *.mp4
 *.mkv

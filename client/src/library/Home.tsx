@@ -1,0 +1,161 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { Clock3, Film, Play, RefreshCw, RotateCcw, Search, TvMinimalPlay, Layers } from 'lucide-react'
+import { catalog, type Card } from './catalog.ts'
+import { Dialog } from '../ui/Dialog'
+import { positionAt, type Movie, type Snapshot } from '../../../shared/playback.ts'
+
+type Props = {
+  room: Snapshot
+  previews: boolean
+  select: (id: string, resume?: boolean) => void
+  addButton: ReactNode
+  refresh: () => void
+}
+
+function stamp(seconds: number) {
+  const s = Math.floor(seconds)
+  return [Math.floor(s/3600), Math.floor(s/60)%60, s%60].slice(s < 3600 ? 1 : 0)
+    .map(n => String(n).padStart(2,'0')).join(':')
+}
+
+function Frame({movie, offset, onDuration}: {
+  movie: Movie, offset: number, onDuration: (duration:number) => void
+}) {
+  const [visible, setVisible] = useState(false)
+  return <video className={visible ? 'frame ready' : 'frame'} aria-hidden="true"
+    muted playsInline preload="metadata" src={'/video/' + movie.id}
+    onLoadedMetadata={event => {
+      const el = event.currentTarget
+      if (!Number.isFinite(el.duration)) return
+      onDuration(el.duration)
+      el.currentTime = offset > 0 && offset < el.duration ? offset : Math.min(20, el.duration * 0.15)
+    }}
+    onSeeked={() => setVisible(true)} onError={() => setVisible(false)}/>
+}
+
+function Episodes({card,select,close}:{card:Card,select:Props['select'],close:()=>void}) {
+  const seasons=[...new Set(card.episodes.map(e=>e.season))]
+  const [season,setSeason]=useState(card.episodes.find(e=>e.movie===card.movie)?.season ?? seasons[0])
+  return <Dialog title={card.title} close={close}>
+    <div className="seasons">{seasons.map(n=><button key={n} aria-pressed={n===season} onClick={()=>setSeason(n)}>Сезон {n}</button>)}</div>
+    {card.episodes.filter(e=>e.season===season).map(({number,movie})=>
+      <button key={movie.id} className="pickRow" title={movie.title} disabled={movie.pending}
+        onClick={()=>select(movie.id,!!movie.progress)}>
+        <span>Серия {number}</span>
+        <small>{movie.pending?(movie.problem || movie.stage || 'В очереди'):movie.progress?'С '+stamp(movie.progress.position):movie.stream?'HLS':'MP4'}</small>
+        {!movie.pending && <Play size={16}/>}
+      </button>)}
+  </Dialog>
+}
+
+export function Home({room, select, previews, addButton, refresh}: Props) {
+  const [series,setSeries]=useState('')
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState('recent')
+  const [durations, setDurations] = useState<Record<string, number>>({})
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!room.state.playing) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [room.state.playing])
+
+  const recent = [...room.movies].sort((a,b) => (b.progress?.watchedAt ?? 0) - (a.progress?.watchedAt ?? 0))
+  const active = room.movies.find(m => m.id === room.current)
+  const library = recent.filter(m => !m.rutube || m.saved)
+  const hero = active ?? library.find(m=>!m.pending)
+  const history = recent.filter(m => m.progress && m.id !== active?.id).slice(0,5)
+  const cards=catalog(library)
+  const jobs=library.filter(m=>m.pending)
+  const opened=cards.find(c=>c.title===series && c.episodes.length)
+  const term=query.toLowerCase().trim()
+  const matches=cards.filter(c=>c.title.toLowerCase().includes(term) || c.episodes.some(e=>e.movie.title.toLowerCase().includes(term)))
+  if (sort === 'name') matches.sort((a,b) => a.title.localeCompare(b.title,'ru',{numeric:true}))
+  const position = (movie:Movie) => movie.id === room.current
+    ? positionAt(room.state, now) : movie.progress?.position ?? 0
+  function frame(movie:Movie) {
+    if (!previews || movie.pending) return null
+    if (movie.rutube) return movie.poster && <img key={movie.poster} className="frame" src={movie.poster}
+      alt="" loading="lazy" referrerPolicy="no-referrer" onLoad={e=>e.currentTarget.classList.add('ready')}/>
+    return <Frame key={movie.id} movie={movie} offset={position(movie)}
+      onDuration={seconds => setDurations(old => ({...old, [movie.id]:seconds}))}/>
+  }
+  function timeline(movie:Movie) {
+    const duration = durations[movie.id]
+    return duration && position(movie) > 0 ? <progress max={duration} value={position(movie)}/> : null
+  }
+  const elapsed = hero ? position(hero) : 0
+  const finished = hero && durations[hero.id] && elapsed >= durations[hero.id] - 0.5
+  const resume = elapsed > 0 && !finished
+  return <>
+    {opened && <Episodes card={opened} close={()=>setSeries('')} select={(id,resume)=>{setSeries('');select(id,resume)}}/>}
+    {room.roomId && <section className="hero">
+      {hero && frame(hero)}
+      <div className="copy">
+        <div className="eyebrow"><TvMinimalPlay size={17}/>
+          {active ? 'Сейчас смотрим' : resume ? 'Продолжить просмотр' : hero ? 'В медиатеке' : 'Совместный просмотр'}
+        </div>
+        <h1>{hero?.title ?? 'Что смотрим сегодня?'}</h1>
+        {hero ? <>
+          <div className="runtime"><Clock3 size={15}/>{stamp(elapsed)}
+            {hero.rutube ? ' · RUTUBE' : durations[hero.id] ? ' / ' + stamp(durations[hero.id]) : ' · MP4'}
+            {active && (room.state.playing ? ' · Идёт просмотр' : ' · На паузе')}
+          </div>
+          {timeline(hero)}
+          <div className="actions">
+            <button className="primary" onClick={() => select(hero.id, resume)}>
+              <Play size={18} fill="currentColor"/>{active ? 'Вернуться к фильму' : resume ? 'Продолжить' : 'Смотреть'}
+            </button>
+            {!active && resume && <button onClick={() => select(hero.id)}><RotateCcw size={17}/>С начала</button>}
+          </div>
+        </> : <>
+          {addButton}
+        </>}
+      </div>
+    </section>}
+    <section className="library">
+      <div className="tools">
+        <h2>Медиатека <span>{cards.length}</span></h2>
+        <button title="Обновить список" aria-label="Обновить список" onClick={refresh}><RefreshCw size={17}/></button>
+        {!!cards.length && <>
+          <label className="search"><Search size={17}/><input type="search" aria-label="Поиск по названию"
+            placeholder="Фильм или сериал" value={query} onChange={e => setQuery(e.target.value)}/></label>
+          <select aria-label="Сортировка" value={sort} onChange={e => setSort(e.target.value)}>
+            <option value="recent">Недавние</option><option value="name">По названию</option>
+          </select>
+        </>}
+        {(hero || !room.roomId) && addButton}
+      </div>
+      {!!jobs.length && <div className="jobs" aria-live="polite">
+        {jobs.map(m=><div key={m.id}>
+          <span className="title" title={m.title}>{m.title}</span>
+          <small>{m.problem || m.stage || 'В очереди'}</small>
+          {m.problem && <button onClick={refresh}>Повторить</button>}
+        </div>)}
+      </div>}
+      {!library.length ? !room.roomId && <p className="emptyLibrary">В медиатеке пока нет видео</p> : !matches.length ? <p>Ничего не найдено</p> :
+        <div className="movies">
+          {matches.map(({movie,title,episodes}) => <button key={movie.id} className="movie" disabled={movie.pending && !episodes.length}
+            onClick={() => episodes.length ? setSeries(title) : select(movie.id)}>
+            <span className="thumb">
+              {frame(movie)}
+              {movie.id === room.current && <span className="live">Сейчас смотрим</span>}
+              <span className="length">{episodes.length ? <><Layers size={13}/> Сезонов: {new Set(episodes.map(e=>e.season)).size} · Серий: {episodes.length}</> :
+                movie.pending ? movie.problem || movie.stage || 'В очереди' : movie.rutube ? 'RUTUBE' : durations[movie.id] ? stamp(durations[movie.id]) : 'MP4'}</span>
+              <Play className="hoverPlay" fill="white"/>
+              {timeline(movie)}
+            </span>
+            <span className="title">{title}</span>
+          </button>)}
+        </div>}
+    </section>
+    {!!history.length && !query && <section className="history">
+      <h2>История просмотров</h2>
+      {history.map(movie => <button key={movie.id} onClick={() => select(movie.id,true)}>
+        <Film size={18}/><span className="title">{movie.title}</span>
+        <small>{new Date(movie.progress!.watchedAt).toLocaleDateString('ru-RU')}</small>
+        {stamp(position(movie))}<Play size={16}/>
+      </button>)}
+    </section>}
+  </>
+}
