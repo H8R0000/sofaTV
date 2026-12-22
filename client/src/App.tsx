@@ -177,14 +177,13 @@ export function App() {
       </div>
       {selected.rutube ? <>
         <RutubePlayer key={selected.id} videoId={selected.rutube} state={room.state}
-          send={cmd => send({...cmd,id:selected.id})}/>
-        <div className="actions">
+          send={cmd => send({...cmd,id:selected.id})}>
           <button disabled={selected.saved} onClick={() => {
             setError('')
             send({type:'save',id:selected.id})
           }}><Bookmark size={18}/>{selected.saved ? 'В медиатеке' : 'Сохранить в медиатеку'}</button>
           <a target="_blank" rel="noopener" href={origin + '/video/' + selected.rutube + '/'}>Открыть на RUTUBE ↗</a>
-        </div>
+        </RutubePlayer>
       </> : <Player key={selected.id} movie={selected} volumeRef={volume} state={room.state} preparing={room.preparing}
         send={cmd => send({...cmd,id:selected.id})}/>}
         </>}

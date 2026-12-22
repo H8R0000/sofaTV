@@ -14,7 +14,7 @@ Self-hosted video rooms with synchronized playback, text chat, and video calls f
 Requires Git and Node.js 24+. On Windows PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
-git clone --branch v0.3.0 https://github.com/H8R0000/sofaTV.git
+git clone --branch v0.4.0 https://github.com/H8R0000/sofaTV.git
 cd sofaTV
 npm ci
 npm run build

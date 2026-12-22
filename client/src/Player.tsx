@@ -1,6 +1,7 @@
-import { useRef, useEffect, useState } from 'react'
+import { useRef, useEffect, useState, type ReactNode } from 'react'
+import { PlayerSettings, useShortcuts } from './PlayerSettings'
 import type Hls from 'hls.js'
-import { Pause, Play, Volume2, VolumeX, RotateCcw, RotateCw, RefreshCw, Download, FolderOpen } from 'lucide-react'
+import { Pause, Play, Volume2, VolumeX, RotateCcw, RotateCw, Download, FolderOpen } from 'lucide-react'
 import { FullscreenButton } from './FullscreenButton'
 import { positionAt, type Playback, type Command, type Movie, type BufferCommand, type SubtitleCode } from '../../shared/playback.ts'
 import { syncPlayer, htmlPlayer, adjustMp4Rate, bufferedAhead, bufferSegments, readyToStart, matchesCopy, type VideoPlayer } from '../../shared/player.ts'
@@ -39,11 +40,9 @@ export function Player({movie,...controls}:Controls & {movie:Movie}) {
       if (!request.signal.aborted) setError('Не удалось проверить файл')
     }
   }
-  return <>
-    <Screen key={copy || remote} src={copy || remote} movie={movie}
+  return <Screen key={copy || remote} src={copy || remote} movie={movie} error={error}
       subtitle={subtitle && movie.subtitles?.includes(subtitle) ? subtitle : ''}
-      setSubtitle={setSubtitle} {...controls}/>
-    <div className="actions">
+      setSubtitle={setSubtitle} {...controls}>
       {copy ? <>
         <span>Локальная копия</span>
         <button onClick={()=>setCopy('')}>Смотреть с сервера</button>
@@ -56,12 +55,11 @@ export function Player({movie,...controls}:Controls & {movie:Movie}) {
           e.target.value=''
         }}/>
       </>}
-      {error && <span role="alert">{error}</span>}
-    </div>
-  </>
+  </Screen>
 }
 
-function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle}:Controls & {
+function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle,children,error}:Controls & {
+  children:ReactNode,error:string
   src:string,movie:Movie,subtitle:SubtitleCode|'',setSubtitle:(code:SubtitleCode|'')=>void
 }) {
   const video = useRef<HTMLVideoElement>(null)
@@ -76,7 +74,6 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle}:
   const [waiting,setWaiting]=useState(false)
   const [readyToken,setReadyToken]=useState('')
   const [segments,setSegments]=useState<ReturnType<typeof bufferSegments>>([])
-  const [ahead,setAhead]=useState(0)
   const local=src.startsWith('blob:')
   const stream=!!movie.stream && !local
   const engine=useRef<Hls|null>(null)
@@ -87,7 +84,6 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle}:
   function updateBuffer(el:HTMLVideoElement) {
     const ranges=el.buffered
     setSegments(bufferSegments(ranges,el.duration))
-    setAhead(Math.floor(bufferedAhead(ranges,el.currentTime)))
   }
 
   useEffect(()=>{
@@ -179,8 +175,8 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle}:
     video.current!.volume = value
     setVolume(value)
   }
+  useShortcuts(current,duration,seek,toggle)
   const shown=drag ?? current
-  const reserve=local ? 'Локальная копия' : 'Загружено вперёд: '+ahead+' с'
   return <div className="screen mp4">
     <video src={stream ? undefined : src} playsInline preload="auto" ref={video} onError={e => {if (e.target===e.currentTarget) setFailed(true)}}
       onWaiting={e=>{e.currentTarget.playbackRate=1;setWaiting(!e.currentTarget.paused)}}
@@ -213,12 +209,12 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle}:
     {waiting && state.playing && !preparing && !failed && !blocked &&
       <span className="notice buffering" role="status">Буферизация…</span>}
     <div className="controls">
-      <div className="timeline" title={reserve}>
+      <div className="timeline">
         <div className="rail" aria-hidden="true">
           {segments.map(({left,width},i)=><span key={i} style={{left:left+'%',width:width+'%'}}/>)}
           <span className="played" style={{width:(duration ? 100*shown/duration : 0)+'%'}}/>
         </div>
-        <input aria-label="Позиция" aria-valuetext={time(shown)+'. '+reserve} type="range" min="0" max={duration} step="0.1" value={shown}
+        <input data-timeline aria-label="Позиция" aria-valuetext={time(shown)} type="range" min="0" max={duration} step="0.1" value={shown}
           onChange={e => setDrag(Number(e.target.value))}
           onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
           onPointerUp={e=>{seek(Number(e.currentTarget.value));setDrag(null)}}
@@ -233,18 +229,9 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle}:
           {(state.playing || preparing) && !blocked ? <Pause fill="currentColor"/> : <Play fill="currentColor"/>}
         </button>
         <button title="Вперёд на 10 секунд" onClick={() => seek(current+10)}><RotateCw/></button>
-        <button title="Синхронизировать с комнатой" disabled={!duration} onClick={()=>{
-          void syncPlayer(adapter.current!,state,Date.now(),true).catch(()=>setBlocked(true))
-        }}><RefreshCw/></button>
         </div>
-        <time>{time(shown)} / {time(duration)}
-          {!local && <span className="reserve" title={reserve}>+{ahead} с</span>}
-        </time>
+        <time>{time(shown)} / {time(duration)}</time>
         <div className="preferences">
-        {tracks.length>1 && <select className="dubbing" aria-label="Озвучка" title="Озвучка" value={audio}
-          onChange={e=>{if (engine.current) engine.current.audioTrack=Number(e.target.value)}}>
-          {tracks.map((name,i)=><option key={i} value={i}>{audioNames[name] ?? name}</option>)}
-        </select>}
         {!!movie.subtitles?.length && <label className={subtitle ? 'subtitles active' : 'subtitles'} title={subtitle ? subtitleNames[subtitle] : 'Субтитры'}>
           <span aria-hidden="true">CC</span>
           <select aria-label="Субтитры" value={subtitle} onChange={e=>{
@@ -258,11 +245,22 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle}:
         <button title="Звук" onClick={() => sound(volume ? 0 : 1)}>{volume ? <Volume2/> : <VolumeX/>}</button>
         <input aria-label="Громкость" type="range" min="0" max="1" step=".01" value={volume}
           onChange={e => sound(Number(e.target.value))}/>
+        <PlayerSettings ready={!!duration} sync={()=>{
+          void syncPlayer(adapter.current!,state,Date.now(),true).catch(()=>setBlocked(true))
+        }}>
+          {tracks.length>1 && <label>Озвучки
+            <select value={audio} onChange={e=>{if (engine.current) engine.current.audioTrack=Number(e.target.value)}}>
+              {tracks.map((name,i)=><option key={i} value={i}>{audioNames[name] ?? name}</option>)}
+            </select>
+          </label>}
+          {children}
+        </PlayerSettings>
         <FullscreenButton/>
         </div>
       </div>
       {fallback && movie.stream && <small>Прямой MP4 · только встроенная озвучка</small>}
       {trackError && subtitle && <small role="alert">Не удалось загрузить субтитры</small>}
+      {error && <small role="alert">{error}</small>}
     </div>
   </div>
 }

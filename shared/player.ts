@@ -1,5 +1,13 @@
 import { positionAt, type Playback } from './playback.ts'
 
+export function shortcut(key:string,current:number,duration:number,protectedFocus:boolean,repeat:boolean) {
+  if (protectedFocus || !duration) return null
+  if (key===' ' && !repeat) return 'toggle'
+  if (key==='ArrowLeft') return Math.max(0,current-5)
+  if (key==='ArrowRight') return Math.min(duration,current+5)
+  return null
+}
+
 export interface VideoPlayer {
   play(): Promise<void>
   pause(): void

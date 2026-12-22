@@ -3,6 +3,16 @@ import assert from 'node:assert/strict'
 import { syncPlayer, type VideoPlayer, adjustMp4Rate, matchesCopy, bufferedAhead } from './player.ts'
 import * as mp4 from './player.ts'
 
+test('player shortcuts step by five seconds, clamp seeks and never steal chat input',()=>{
+  assert.equal(mp4.shortcut('ArrowLeft',12,60,false,false),7)
+  assert.equal(mp4.shortcut('ArrowRight',12,60,false,false),17)
+  assert.equal(mp4.shortcut('ArrowLeft',2,60,false,false),0)
+  assert.equal(mp4.shortcut('ArrowRight',58,60,false,false),60)
+  assert.equal(mp4.shortcut(' ',12,60,false,false),'toggle')
+  assert.equal(mp4.shortcut(' ',12,60,false,true),null)
+  for (const key of [' ','ArrowLeft','ArrowRight']) assert.equal(mp4.shortcut(key,12,60,true,false),null)
+})
+
 test('MP4 timeline preserves gaps after seeking and clips ranges to the duration',()=>{
   const ranges={length:2,start:(i:number)=>[0,30][i],end:(i:number)=>[10,50.02][i]}
   assert.deepEqual(mp4.bufferSegments(ranges,50),[{left:0,width:20},{left:60,width:40}])

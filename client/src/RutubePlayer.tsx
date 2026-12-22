@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Play, Pause, RefreshCw, RotateCcw, RotateCw } from 'lucide-react'
+import { Play, Pause, RotateCcw, RotateCw } from 'lucide-react'
+import { PlayerSettings, useShortcuts } from './PlayerSettings'
 import { FullscreenButton } from './FullscreenButton'
 import { type Command, type Playback } from '../../shared/playback.ts'
 import { origin, readEvent } from '../../shared/sources.ts'
@@ -10,7 +11,8 @@ function clock(seconds:number) {
   return Math.floor(seconds/60) + ':' + String(Math.floor(seconds%60)).padStart(2,'0')
 }
 
-export function RutubePlayer({videoId,state,send}: {
+export function RutubePlayer({videoId,state,send,children}: {
+  children:React.ReactNode
   videoId:string, state:Playback, send:(command:Command | {type:'title',title:string})=>void
 }) {
   const iframe = useRef<HTMLIFrameElement>(null)
@@ -120,12 +122,14 @@ export function RutubePlayer({videoId,state,send}: {
   function seek(position:number) {
     control({type:'seek',position:Math.max(0,Math.min(position,duration || Infinity))})
   }
+  const toggle=()=>control({type:player.isPlaying()?'pause':'play'})
+  useShortcuts(current,ready ? duration : 0,seek,toggle)
   return <div className="screen rutube">
     <iframe ref={iframe} title="RUTUBE" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen
       src={origin + '/play/embed/' + videoId + '/?getPlayOptions=duration,title'}/>
     <div className="controls">
       {status && <small role="status">{status}</small>}
-      <input type="range" min="0" max={duration} step="0.1" value={drag ?? current}
+      <input data-timeline type="range" min="0" max={duration} step="0.1" value={drag ?? current}
         aria-label="Общая позиция" disabled={!duration || !ready}
         onChange={e => setDrag(Number(e.target.value))}
         onPointerUp={e => {seek(Number(e.currentTarget.value));setDrag(null)}}
@@ -133,12 +137,12 @@ export function RutubePlayer({videoId,state,send}: {
         onKeyUp={e => {if (drag !== null) seek(Number(e.currentTarget.value));setDrag(null)}}/>
       <div className="row">
         <button disabled={!ready} title="Назад на 10 секунд" onClick={()=>seek(current-10)}><RotateCcw/></button>
-        <button disabled={!ready} title="Общий пуск или пауза" onClick={()=>control({type:player.isPlaying()?'pause':'play'})}>
+        <button disabled={!ready} title="Общий пуск или пауза" onClick={toggle}>
           {isPlaying ? <Pause/> : <Play/>}
         </button>
         <button disabled={!ready} title="Вперёд на 10 секунд" onClick={()=>seek(current+10)}><RotateCw/></button>
         <time>{clock(drag ?? current)} / {duration ? clock(duration) : '–:–'}</time>
-        <button disabled={!ready} title="Синхронизировать с комнатой" onClick={()=>align(true)}><RefreshCw/></button>
+        <PlayerSettings ready={ready} sync={()=>align(true)}>{children}</PlayerSettings>
         <FullscreenButton/>
       </div>
     </div>
