@@ -21,9 +21,9 @@ async function setup(t: TestContext, lan?:Parameters<typeof createApp>[1]) {
     await rm(dir, {recursive:true, force:true})
   })
 
-  async function connect(requestHeaders:Record<string,string> = headers) {
+  async function connect(requestHeaders:Record<string,string> = headers, channel='main') {
     let first!: Promise<Snapshot>
-    const socket = await app.injectWS('/room', {headers:requestHeaders}, {onInit: ws => {
+    const socket = await app.injectWS(channel ? '/room?room='+channel : '/room', {headers:requestHeaders}, {onInit: ws => {
       first = once(ws,'message').then(([raw]) => JSON.parse(String(raw)))
     }})
     t.after(() => socket.terminate())
@@ -33,6 +33,44 @@ async function setup(t: TestContext, lan?:Parameters<typeof createApp>[1]) {
   }
   return {app, dir, connect}
 }
+
+test('lobby creates persistent rooms with separate playback, chat and calls',{timeout:5000},async t=>{
+  const {connect,dir}=await setup(t)
+  const lobby=await connect(headers,'')
+  assert.equal(lobby.snapshot.roomId,null)
+  assert.equal(lobby.snapshot.rooms[0].count,0)
+  const created=lobby.next()
+  lobby.send({type:'create',name:'  Вечер  '})
+  const id=(await created).rooms.find(r=>r.name==='Вечер')!.id
+  const a=await connect()
+  const b=await connect(headers,id)
+  assert.equal(b.snapshot.roomId,id)
+  assert.equal(b.snapshot.viewers,1)
+  const film=a.snapshot.movies[0].id
+  a.send({type:'select',id:film})
+  a.send({type:'chat',text:'Только здесь'})
+  a.send({type:'voice',enabled:true})
+  const ready=a.next()
+  a.send({type:'refresh'})
+  await ready
+  const other=(await connect(headers,id)).snapshot
+  assert.ok(other.members.includes(b.snapshot.self))
+  assert.equal(other.current,null)
+  assert.deepEqual(other.chat,[])
+  assert.deepEqual(other.voice,[])
+  const same=(await connect()).snapshot
+  assert.equal(same.current,film)
+  assert.equal(same.chat[0].text,'Только здесь')
+  assert.deepEqual(same.voice,[a.snapshot.self])
+  const restarted=createApp(dir)
+  await restarted.ready()
+  t.after(async()=>{for(const socket of restarted.websocketServer.clients) socket.terminate()
+    await restarted.close()})
+  const first=new Promise<Snapshot>((resolve,reject)=>{
+    restarted.injectWS('/room',{headers},{onInit:ws=>ws.once('message',raw=>resolve(JSON.parse(String(raw))))}).catch(reject)
+  })
+  assert.ok((await first).rooms.some(r=>r.id===id && r.name==='Вечер' && r.count===0))
+})
 
 test('LAN requires the invitation for media and room, checks host and origin',async t=>{
   const host='192.168.1.5:3210'
@@ -72,6 +110,75 @@ test('Serve uses a verified user instead of a room cookie for HTTP and WebSocket
   }
 })
 
+test('equal controls, distinct animal names and chat attribution',{timeout:3000},async t=>{
+  const {connect}=await setup(t)
+  const a=await connect(), b=await connect()
+  assert.equal('host' in b.snapshot,false)
+  assert.ok(b.snapshot.names.every(name=>/^[A-Z][a-z]+$/.test(name)))
+  assert.equal(new Set(b.snapshot.names).size,2)
+  const id=a.snapshot.movies[0].id
+  for (const [client,other,cmd] of [
+    [b,a,{type:'select',id}],[a,b,{type:'play',id}],[b,a,{type:'pause',id}],
+    [a,b,{type:'seek',id,position:30}],[b,a,{type:'chat',text:'Привет',name:'fake'}],
+    [a,b,{type:'select',id:null}]
+  ] as const) {
+    const replies=Promise.all([client.next(),other.next()])
+    client.send(cmd)
+    const [left,right]=await replies
+    assert.deepEqual(left.state,right.state)
+    if(cmd.type==='select') assert.equal(right.current,cmd.id)
+    if(cmd.type==='chat') assert.equal(right.chat[0].name,b.snapshot.names[1])
+    if(cmd.type==='seek') assert.equal(right.state.position,30)
+    if(cmd.type==='play' || cmd.type==='pause') assert.equal(right.state.playing,cmd.type==='play')
+  }
+})
+
+test('MP4 starts once both players are ready and ignores stale acknowledgements',{timeout:3000},async t=>{
+  const {connect}=await setup(t)
+  const a=await connect(), b=await connect()
+  const id=a.snapshot.movies[0].id
+  async function change(client:typeof a,msg:object) {
+    const replies=Promise.all([a.next(),b.next()])
+    client.send(msg)
+    return (await replies)[1]
+  }
+  await change(a,{type:'select',id})
+  const first=await change(b,{type:'prepare',id})
+  assert.ok(first.preparing)
+  assert.equal(first.state.playing,false)
+  assert.equal((await change(a,{type:'pause',id})).preparing,null)
+  const second=await change(a,{type:'prepare',id})
+  b.send({type:'ready',id,token:first.preparing})
+  a.send({type:'ready',id,token:second.preparing})
+  assert.equal((await change(a,{type:'refresh'})).state.playing,false)
+  const started=await change(b,{type:'ready',id,token:second.preparing})
+  assert.equal(started.preparing,null)
+  assert.equal(started.state.playing,true)
+})
+
+test('voice is opt-in for two peers and signaling stays between them',{timeout:4000},async t=>{
+  const {connect}=await setup(t)
+  const a=await connect(), b=await connect(), c=await connect()
+  assert.deepEqual(c.snapshot.voice,[])
+  const change=async(client:typeof a,enabled:boolean)=>{
+    const reply=client.next()
+    client.send({type:'voice',enabled})
+    return reply
+  }
+  await change(a,true)
+  const joined=await change(b,true)
+  assert.deepEqual(joined.voice,[a.snapshot.self,b.snapshot.self])
+  const denied=await change(c,true)
+  assert.deepEqual(denied.voice,joined.voice)
+  const offer={type:'signal',target:b.snapshot.self,data:{type:'offer',sdp:'sample'}}
+  c.send(offer)
+  const reply= b.next() as Promise<unknown>
+  a.send(offer)
+  assert.deepEqual(await reply,{type:'signal',from:a.snapshot.self,data:offer.data})
+  assert.deepEqual((await change(c,false)).voice,joined.voice)
+  assert.deepEqual((await change(a,false)).voice,[])
+})
+
 test('room reports server time and names of connected viewers',async t=>{
   const {connect}=await setup(t)
   const a=await connect()
@@ -79,7 +186,7 @@ test('room reports server time and names of connected viewers',async t=>{
   const b=await connect()
   const reply=b.next()
   a.send({type:'name',name:'  Ринат  '})
-  assert.deepEqual((await reply).names,['Ринат','Гость'])
+  assert.deepEqual((await reply).names,['Ринат',b.snapshot.names[1]])
 })
 
 test('existing RUTUBE history gets title and poster without reopening the movie',{timeout:3000},async t=>{
@@ -156,16 +263,22 @@ test('upload keeps both files and rejects foreign origin', async t => {
     headers:{...headers,'content-type':'video/mp4','x-file-name':encodeURIComponent('Море.mp4')}}
   assert.equal((await app.inject({...upload,headers:{...upload.headers,origin:'https://example.org'}})).statusCode,403)
   const added = a.next()
-  assert.equal((await app.inject(upload)).statusCode,201)
+  const uploaded=await app.inject(upload)
+  assert.equal(uploaded.statusCode,201)
   const room = await added
   assert.equal(room.movies.length,2)
-  assert.equal(room.movies.find(m => m.id === room.current)?.title,'Море')
-  assert.deepEqual((await app.inject('/video/' + room.current)).rawPayload, upload.payload)
+  assert.equal(room.current,null)
+  const {id}=uploaded.json()
+  assert.equal(room.movies.find(m => m.id === id)?.title,'Море')
+  assert.deepEqual((await app.inject('/video/' + id)).rawPayload, upload.payload)
+  const selected=a.next()
+  a.send({type:'select',id})
+  assert.equal((await selected).current,id)
   const second = a.next()
   assert.equal((await app.inject(upload)).statusCode,201)
   const latest = await second
   assert.equal(latest.movies.length,3)
-  assert.equal(latest.current,room.current)
+  assert.equal(latest.current,id)
 })
 
 test('a returning client receives the shared movie and pause position', async t => {
@@ -197,7 +310,7 @@ test('closing saves progress for resume after restart, normal select starts at z
   await app.ready()
   try {
     let first!: Promise<Snapshot>
-    const client = await app.injectWS('/room',{headers},{onInit:ws => {
+    const client = await app.injectWS('/room?room=main',{headers},{onInit:ws => {
       first = once(ws,'message').then(([raw]) => JSON.parse(String(raw)))
     }})
     const snapshot = await first

@@ -6,9 +6,16 @@ export type Playback = {
   action?: Command['type']
 }
 export type Command = { type: 'play' | 'pause' } | { type: 'seek', position: number }
+export type BufferCommand = {type:'prepare'} | {type:'ready',token:string}
 export type Progress = { position: number, watchedAt: number, title?: string }
 export type Movie = { id: string, title: string, progress?: Progress, rutube?: string, saved?: boolean, poster?:string, bytes?:number }
-export type Snapshot = { state: Playback, serverNow:number, names:string[], viewers: number, current: string | null, movies: Movie[] }
+export type Snapshot = {
+  state: Playback, serverNow:number, names:string[], viewers: number, current: string | null, movies: Movie[]
+  self:string, members:string[], preparing:string|null
+  roomId:string|null, rooms:{id:string,name:string,count:number}[], created?:string
+  voice:string[]
+  chat:{id:number,author:string,name:string,text:string}[]
+}
 
 export function localPlayback(state:Playback, serverNow:number, now:number):Playback {
   return {...state, updatedAt:now - (serverNow - state.updatedAt)}

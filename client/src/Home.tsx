@@ -70,7 +70,7 @@ export function Home({room, select, previews, addButton, refresh}: Props) {
       {hero && frame(hero)}
       <div className="copy">
         <div className="eyebrow"><TvMinimalPlay size={17}/>
-          {active ? 'Сейчас в кинозале' : resume ? 'Продолжить просмотр' : hero ? 'В медиатеке' : 'Совместный просмотр'}
+          {active ? 'Сейчас смотрим' : resume ? 'Продолжить просмотр' : hero ? 'В медиатеке' : 'Совместный просмотр'}
         </div>
         <h1>{hero?.title ?? 'Что смотрим сегодня?'}</h1>
         {hero ? <>
@@ -81,7 +81,7 @@ export function Home({room, select, previews, addButton, refresh}: Props) {
           {timeline(hero)}
           <div className="actions">
             <button className="primary" onClick={() => select(hero.id, resume)}>
-              <Play size={18} fill="currentColor"/>{active ? 'Вернуться в кинозал' : resume ? 'Продолжить' : 'Открыть в кинозале'}
+              <Play size={18} fill="currentColor"/>{active ? 'Вернуться к фильму' : resume ? 'Продолжить' : 'Смотреть'}
             </button>
             {!active && resume && <button onClick={() => select(hero.id)}><RotateCcw size={17}/>С начала</button>}
           </div>
@@ -108,7 +108,7 @@ export function Home({room, select, previews, addButton, refresh}: Props) {
           {matches.map(movie => <button key={movie.id} className="movie" onClick={() => select(movie.id)}>
             <span className="thumb">
               {frame(movie)}
-              {movie.id === room.current && <span className="live">В кинозале</span>}
+              {movie.id === room.current && <span className="live">Сейчас смотрим</span>}
               <span className="length">{movie.rutube ? 'RUTUBE' : durations[movie.id] ? stamp(durations[movie.id]) : 'MP4'}</span>
               <Play className="hoverPlay" fill="white"/>
               {timeline(movie)}

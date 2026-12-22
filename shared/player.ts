@@ -26,15 +26,17 @@ export async function matchesCopy(file:Blob, bytes:number, read:(range:string)=>
   return true
 }
 
+export function bufferedAhead(ranges:TimeRanges,position:number) {
+  for (let i=0;i<ranges.length;i++) {
+    if (ranges.start(i)<=position && ranges.end(i)>position) return ranges.end(i)-position
+  }
+  return 0
+}
+
 export function adjustMp4Rate(el:HTMLVideoElement,target:number) {
   let rate = 1
-  if (!el.paused && !el.seeking && Math.abs(target-el.currentTime)>1) {
-    for (let i=0;i<el.buffered.length;i++) {
-      if (el.buffered.start(i)<=el.currentTime && el.buffered.end(i)-el.currentTime>=5) {
-        rate = target>el.currentTime ? 1.03 : 0.97
-        break
-      }
-    }
+  if (!el.paused && !el.seeking && Math.abs(target-el.currentTime)>1 && bufferedAhead(el.buffered,el.currentTime)>=5) {
+    rate = target>el.currentTime ? 1.03 : 0.97
   }
   if (el.playbackRate!==rate) el.playbackRate=rate
 }

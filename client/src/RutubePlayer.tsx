@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Maximize, Play, Pause, RefreshCw, RotateCcw, RotateCw } from 'lucide-react'
+import { Play, Pause, RefreshCw, RotateCcw, RotateCw } from 'lucide-react'
+import { FullscreenButton } from './FullscreenButton'
 import { type Command, type Playback } from '../../shared/playback.ts'
 import { origin, readEvent } from '../../shared/sources.ts'
 import { rutubePlayer } from '../../shared/rutube.ts'
@@ -106,7 +107,8 @@ export function RutubePlayer({videoId,state,send}: {
       if (!state.playing && player.isPlaying()) setStatus('Пауза не сработала')
     },3200)
     const timer = window.setInterval(() => {
-      if (state.playing && player.isPlaying()) void syncPlayer(player,state,Date.now())
+      if (!player.isReady()) return
+      if (!state.playing || player.isPlaying()) void syncPlayer(player,state,Date.now())
     },2000)
     return () => {clearInterval(timer); clearTimeout(retry); clearTimeout(confirm)}
   },[player,state,ready])
@@ -137,8 +139,7 @@ export function RutubePlayer({videoId,state,send}: {
         <button disabled={!ready} title="Вперёд на 10 секунд" onClick={()=>seek(current+10)}><RotateCw/></button>
         <time>{clock(drag ?? current)} / {duration ? clock(duration) : '–:–'}</time>
         <button disabled={!ready} title="Синхронизировать с комнатой" onClick={()=>align(true)}><RefreshCw/></button>
-        <button title="Во весь экран" onClick={()=>document.fullscreenElement
-          ? document.exitFullscreen() : iframe.current?.parentElement?.requestFullscreen()}><Maximize/></button>
+        <FullscreenButton/>
       </div>
     </div>
   </div>

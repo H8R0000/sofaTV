@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { syncPlayer, type VideoPlayer, adjustMp4Rate, matchesCopy } from './player.ts'
+import { syncPlayer, type VideoPlayer, adjustMp4Rate, matchesCopy, bufferedAhead } from './player.ts'
+
+test('only contiguous MP4 data ahead of the playhead counts',()=>{
+  const ranges={length:2,start:(i:number)=>[0,20][i],end:(i:number)=>[9,35][i]}
+  assert.equal(bufferedAhead(ranges,6),3)
+  assert.equal(bufferedAhead(ranges,10),0)
+  assert.equal(bufferedAhead(ranges,24),11)
+})
 
 test('local MP4 checks size and samples before switching source',async()=>{
   const file=new Blob(['abcdef'])
