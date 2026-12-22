@@ -1,10 +1,12 @@
 import { useRef, useEffect, useState } from 'react'
+import type Hls from 'hls.js'
 import { Pause, Play, Volume2, VolumeX, RotateCcw, RotateCw, RefreshCw, Download, FolderOpen } from 'lucide-react'
 import { FullscreenButton } from './FullscreenButton'
 import { positionAt, type Playback, type Command, type Movie, type BufferCommand, type SubtitleCode } from '../../shared/playback.ts'
 import { syncPlayer, htmlPlayer, adjustMp4Rate, bufferedAhead, bufferSegments, readyToStart, matchesCopy, type VideoPlayer } from '../../shared/player.ts'
 
 const subtitleNames:Record<SubtitleCode,string>={ru:'Русские','ru.forced':'Русские · форсированные',en:'English'}
+const audioNames:Record<string,string>={Japanese:'Японский',English:'Английский'}
 
 function time(value: number) {
   const seconds = Math.floor(value)
@@ -76,12 +78,51 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle}:
   const [segments,setSegments]=useState<ReturnType<typeof bufferSegments>>([])
   const [ahead,setAhead]=useState(0)
   const local=src.startsWith('blob:')
+  const stream=!!movie.stream && !local
+  const engine=useRef<Hls|null>(null)
+  const [tracks,setTracks]=useState<string[]>([])
+  const [audio,setAudio]=useState(0)
+  const [fallback,setFallback]=useState(false)
 
   function updateBuffer(el:HTMLVideoElement) {
     const ranges=el.buffered
     setSegments(bufferSegments(ranges,el.duration))
     setAhead(Math.floor(bufferedAhead(ranges,el.currentTime)))
   }
+
+  useEffect(()=>{
+    if (!stream) return
+    const el=video.current!
+    let disposed=false
+    function detach() {
+      engine.current?.destroy()
+      engine.current=null
+    }
+    function direct() {
+      if (disposed) return
+      detach()
+      setTracks([])
+      setFailed(false)
+      setDuration(0)
+      setFallback(true)
+      el.src=src
+    }
+    void import('hls.js').then(({default:Hls})=>{
+      if (disposed) return
+      if (!Hls.isSupported()) return direct()
+      const hls=engine.current=new Hls({
+        maxBufferLength:120,maxMaxBufferLength:120,backBufferLength:30,
+        startPosition:positionAt(state,Date.now()),enableWebVTT:false
+      })
+      hls.on(Hls.Events.AUDIO_TRACKS_UPDATED,(_,data)=>setTracks(data.audioTracks.map(t=>t.name)))
+      hls.on(Hls.Events.AUDIO_TRACK_SWITCHING,(_,data)=>setAudio(data.id))
+      hls.on(Hls.Events.FRAG_BUFFERED,()=>updateBuffer(el))
+      hls.on(Hls.Events.ERROR,(_,data)=>{if(data.fatal) direct()})
+      hls.attachMedia(el)
+      hls.loadSource(src+'/stream/master.m3u8')
+    }).catch(direct)
+    return ()=>{disposed=true;detach()}
+  },[stream,src])
 
   useEffect(() => {
     const el = video.current!
@@ -141,10 +182,19 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle}:
   const shown=drag ?? current
   const reserve=local ? 'Локальная копия' : 'Загружено вперёд: '+ahead+' с'
   return <div className="screen mp4">
-    <video src={src} playsInline preload="auto" ref={video} onError={e => {if (e.target===e.currentTarget) setFailed(true)}}
+    <video src={stream ? undefined : src} playsInline preload="auto" ref={video} onError={e => {if (e.target===e.currentTarget) setFailed(true)}}
       onWaiting={e=>{e.currentTarget.playbackRate=1;setWaiting(!e.currentTarget.paused)}}
       onPlaying={()=>setWaiting(false)} onPause={()=>setWaiting(false)}
-      onLoadedMetadata={e => { e.currentTarget.volume = volumeRef.current; setDuration(e.currentTarget.duration); updateBuffer(e.currentTarget) }}
+      onLoadedMetadata={e => {
+        const el=e.currentTarget
+        el.volume=volumeRef.current
+        if (Number.isFinite(el.duration)) setDuration(el.duration)
+        updateBuffer(el)
+      }}
+      onDurationChange={e=>{
+        const el=e.currentTarget
+        if (el.readyState && Number.isFinite(el.duration)) setDuration(el.duration)
+      }}
       onProgress={e=>updateBuffer(e.currentTarget)}
       onSeeked={e=>updateBuffer(e.currentTarget)}
       onTimeUpdate={e => {setCurrent(e.currentTarget.currentTime);updateBuffer(e.currentTarget)}}
@@ -177,14 +227,24 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle}:
           onBlur={()=>setDrag(null)}/>
       </div>
       <div className="row">
+        <div className="transport">
         <button title="Назад на 10 секунд" onClick={() => seek(current-10)}><RotateCcw/></button>
         <button title="Пуск или пауза" disabled={!duration && !preparing} onClick={toggle}>
           {(state.playing || preparing) && !blocked ? <Pause fill="currentColor"/> : <Play fill="currentColor"/>}
         </button>
         <button title="Вперёд на 10 секунд" onClick={() => seek(current+10)}><RotateCw/></button>
+        <button title="Синхронизировать с комнатой" disabled={!duration} onClick={()=>{
+          void syncPlayer(adapter.current!,state,Date.now(),true).catch(()=>setBlocked(true))
+        }}><RefreshCw/></button>
+        </div>
         <time>{time(shown)} / {time(duration)}
           {!local && <span className="reserve" title={reserve}>+{ahead} с</span>}
         </time>
+        <div className="preferences">
+        {tracks.length>1 && <select className="dubbing" aria-label="Озвучка" title="Озвучка" value={audio}
+          onChange={e=>{if (engine.current) engine.current.audioTrack=Number(e.target.value)}}>
+          {tracks.map((name,i)=><option key={i} value={i}>{audioNames[name] ?? name}</option>)}
+        </select>}
         {!!movie.subtitles?.length && <label className={subtitle ? 'subtitles active' : 'subtitles'} title={subtitle ? subtitleNames[subtitle] : 'Субтитры'}>
           <span aria-hidden="true">CC</span>
           <select aria-label="Субтитры" value={subtitle} onChange={e=>{
@@ -195,14 +255,13 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle}:
             {movie.subtitles.map(code=><option key={code} value={code}>{subtitleNames[code]}</option>)}
           </select>
         </label>}
-        <button title="Синхронизировать с комнатой" disabled={!duration} onClick={()=>{
-          void syncPlayer(adapter.current!,state,Date.now(),true).catch(()=>setBlocked(true))
-        }}><RefreshCw/></button>
         <button title="Звук" onClick={() => sound(volume ? 0 : 1)}>{volume ? <Volume2/> : <VolumeX/>}</button>
         <input aria-label="Громкость" type="range" min="0" max="1" step=".01" value={volume}
           onChange={e => sound(Number(e.target.value))}/>
         <FullscreenButton/>
+        </div>
       </div>
+      {fallback && movie.stream && <small>Прямой MP4 · только встроенная озвучка</small>}
       {trackError && subtitle && <small role="alert">Не удалось загрузить субтитры</small>}
     </div>
   </div>

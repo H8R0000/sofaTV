@@ -3,7 +3,7 @@ import websocket from '@fastify/websocket'
 import staticFiles from '@fastify/static'
 import { resolve } from 'node:path'
 import { createWriteStream, existsSync, readdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
-import { rename, rm } from 'node:fs/promises'
+import { lstat, rename, rm } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
 import type { Readable } from 'node:stream'
 import { initial, applyCommand, positionAt, subtitleCodes, type Snapshot } from '../shared/playback.ts'
@@ -118,6 +118,8 @@ export function createApp(folder: string, access?:Access, lookup = rutubeInfo) {
     const ids = new Map([...files].map(([id,name]) => [name,id]))
     const entries = readdirSync(folder, {withFileTypes:true})
     const sidecars=new Set(entries.filter(e=>e.isFile() && e.name.endsWith('.vtt')).map(e=>e.name))
+    const streams=new Set(entries.filter(e=>e.isDirectory() && e.name.endsWith('.hls') &&
+      existsSync(resolve(folder,e.name,'master.m3u8'))).map(e=>e.name))
     files.clear()
     movies = []
     for (const entry of entries) {
@@ -128,7 +130,7 @@ export function createApp(folder: string, access?:Access, lookup = rutubeInfo) {
       const title = name.replace(/\.mp4$/i, '').replace(/^movie-[a-f0-9-]{36}-?/i, '')
       const tracks=subtitleCodes.filter(code=>sidecars.has(name+'.'+code+'.vtt'))
       movies.push({id, title: title || 'Видео · ' + name.slice(6,12), bytes:statSync(resolve(folder,name)).size,
-        subtitles:tracks.length ? tracks : undefined, progress:history.get(name)})
+        stream:streams.has(name+'.hls') || undefined, subtitles:tracks.length ? tracks : undefined, progress:history.get(name)})
     }
     for (const id of saved.keys()) addLink(id)
     for (const id of history.keys()) if (/^rutube:[a-f0-9]{32}$/.test(id)) addLink(id)
@@ -138,6 +140,17 @@ export function createApp(folder: string, access?:Access, lookup = rutubeInfo) {
     }
   }
   refresh()
+  app.get<{Params:{id:string,part:string}}>('/video/:id/stream/:part',async(request,reply)=>{
+    const {id,part}=request.params
+    const name=files.get(id)
+    if (!name || !movies.find(m=>m.id===id)?.stream ||
+      !/^(?:master\.m3u8|(?:v|a\d+)(?:\.m3u8|-init\.mp4|-\d+\.m4s))$/.test(part))
+      return reply.code(404).send()
+    const root=resolve(folder,name+'.hls')
+    if (!(await lstat(resolve(root,part)).catch(()=>null))?.isFile()) return reply.code(404).send()
+    const type=part.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : part.startsWith('a') ? 'audio/mp4' : 'video/mp4'
+    return reply.header('Cache-Control','no-store').type(type).sendFile(part,root)
+  })
   app.get<{Params:{id:string,code:string}}>('/video/:id/subtitles/:code',async(request,reply)=>{
     const {id,code}=request.params
     const name=files.get(id)

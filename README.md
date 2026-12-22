@@ -6,6 +6,7 @@ Self-hosted video rooms with synchronized playback, text chat, and video calls f
 - Resume playback from a shared watch history.
 - Play a local MP4 copy in sync when streaming is slow.
 - Check buffered playback time and choose WebVTT subtitles.
+- Switch audio tracks and buffer while paused on [prepared HLS streams](docs/GUIDE.md#подготовка-потока).
 - Keep cameras and chat visible in full screen.
 
 ## Quick start
@@ -13,7 +14,7 @@ Self-hosted video rooms with synchronized playback, text chat, and video calls f
 Requires Git and Node.js 24+. On Windows PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
-git clone --branch v0.2.0 https://github.com/H8R0000/sofaTV.git
+git clone --branch v0.3.0 https://github.com/H8R0000/sofaTV.git
 cd sofaTV
 npm ci
 npm run build

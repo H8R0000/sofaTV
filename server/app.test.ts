@@ -1,7 +1,7 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createApp } from './app.ts'
@@ -33,6 +33,27 @@ async function setup(t: TestContext, lan?:Parameters<typeof createApp>[1]) {
   }
   return {app, dir, connect}
 }
+
+test('prepared video exposes only its own HLS playlists and fragments',async t=>{
+  const {connect,dir,app}=await setup(t)
+  const a=await connect()
+  const movie=a.snapshot.movies[0]
+  assert.ok(!movie.stream)
+  const folder=join(dir,'first.mp4.hls')
+  await mkdir(folder)
+  for (const name of ['master.m3u8','a0.m3u8','v-init.mp4','a0-1.m4s','private.txt'])
+    await writeFile(join(folder,name),'sample')
+  const refreshed=a.next()
+  a.send({type:'refresh'})
+  assert.equal((await refreshed).movies[0].stream,true)
+  const base='/video/'+movie.id+'/stream/'
+  for (const name of ['master.m3u8','a0.m3u8','v-init.mp4','a0-1.m4s']) {
+    const r=await app.inject({url:base+name,headers})
+    assert.equal(r.body,'sample')
+  }
+  for (const name of ['private.txt','%2e%2e%2ffirst.mp4','v-9.m4s'])
+    assert.equal((await app.inject({url:base+name,headers})).statusCode,404)
+})
 
 test('MP4 subtitles are discovered on refresh and served only for the matching film',async t=>{
   const {connect,dir,app}=await setup(t)
