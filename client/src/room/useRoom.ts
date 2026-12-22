@@ -3,7 +3,7 @@ import type { Signal } from './Voice'
 import { type Snapshot, isNewer, localPlayback } from '../../../shared/playback.ts'
 
 export function useRoom(channel: string, setError: (message: string) => void) {
-  const pending=useRef<{room:string,id:string,resume:boolean,expected:string|null}|null>(null)
+  const pending=useRef<{room:string,url?:string,id:string,resume:boolean,expected:string|null}|null>(null)
   const socket = useRef<WebSocket | null>(null)
   const [room, setRoom] = useState<Snapshot | null>(null)
   const [signal,setSignal]=useState<Signal|null>(null)
@@ -26,7 +26,7 @@ export function useRoom(channel: string, setError: (message: string) => void) {
         const request=pending.current
         if (request && request.room===next.roomId) {
           pending.current=null
-          if (next.current!==request.id) ws.send(JSON.stringify({type:'select',...request}))
+          if (next.current!==request.id) ws.send(JSON.stringify({type:request.url?'open':'select',...request}))
         }
         if (!next.voice?.includes(next.self) || next.voice.length<2) setSignal(null)
         next.state = localPlayback(next.state,next.serverNow,Date.now())

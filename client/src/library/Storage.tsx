@@ -22,7 +22,7 @@ export function Storage({revision}:{revision:number}) {
   const low=disk.free<30*GiB
   return <div className={'storage'+(low?' low':'')}>
     <HardDrive size={19}/><div>
-      <small>{low?'Мало места':'Диск сервера'}<b>Свободно {format(disk.free)} из {format(disk.total)} ГиБ</b></small>
+      <small>{low?'Мало места':'Диск сервера'}<b>Свободно {format(disk.free)} ГиБ <br/>из {format(disk.total)} ГиБ</b></small>
       <progress aria-label="Занято на диске сервера" value={disk.total-disk.free} max={disk.total}/>
     </div>
   </div>

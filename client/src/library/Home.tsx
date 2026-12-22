@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Clock3, Film, Play, RefreshCw, RotateCcw, Search, TvMinimalPlay, Layers } from 'lucide-react'
+import { LayoutGrid, List, Film, Play, RefreshCw, RotateCcw, Search, TvMinimalPlay, Layers } from 'lucide-react'
 import { catalog, type Card } from './catalog.ts'
 import { Dialog } from '../ui/Dialog'
 import { positionAt, type Movie, type Snapshot } from '../../../shared/playback.ts'
@@ -8,7 +8,9 @@ type Props = {
   room: Snapshot
   previews: boolean
   select: (id: string, resume?: boolean) => void
-  addButton: ReactNode
+  addButton?: ReactNode
+  searching?: boolean
+  historyOnly?: boolean
   refresh: () => void
 }
 
@@ -48,7 +50,8 @@ function Episodes({card,select,close}:{card:Card,select:Props['select'],close:()
   </Dialog>
 }
 
-export function Home({room, select, previews, addButton, refresh}: Props) {
+export function Home({room, select, previews, addButton, refresh, searching, historyOnly}: Props) {
+  const [list,setList]=useState(false)
   const [series,setSeries]=useState('')
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('recent')
@@ -63,12 +66,12 @@ export function Home({room, select, previews, addButton, refresh}: Props) {
   const recent = [...room.movies].sort((a,b) => (b.progress?.watchedAt ?? 0) - (a.progress?.watchedAt ?? 0))
   const active = room.movies.find(m => m.id === room.current)
   const library = recent.filter(m => !m.rutube || m.saved)
-  const hero = active ?? library.find(m=>!m.pending)
-  const history = recent.filter(m => m.progress && m.id !== active?.id).slice(0,5)
+  const hero = active ?? library.find(m=>!m.pending && (room.roomId || m.progress))
+  const history = recent.filter(m => m.progress && m.id !== active?.id)
   const cards=catalog(library)
   const jobs=library.filter(m=>m.pending)
   const opened=cards.find(c=>c.title===series && c.episodes.length)
-  const term=query.toLowerCase().trim()
+  const term=searching===false ? '' : query.toLowerCase().trim()
   const matches=cards.filter(c=>c.title.toLowerCase().includes(term) || c.episodes.some(e=>e.movie.title.toLowerCase().includes(term)))
   if (sort === 'name') matches.sort((a,b) => a.title.localeCompare(b.title,'ru',{numeric:true}))
   const position = (movie:Movie) => movie.id === room.current
@@ -87,44 +90,53 @@ export function Home({room, select, previews, addButton, refresh}: Props) {
   const elapsed = hero ? position(hero) : 0
   const finished = hero && durations[hero.id] && elapsed >= durations[hero.id] - 0.5
   const resume = elapsed > 0 && !finished
+  const featured=cards.find(c=>c.episodes.some(e=>e.movie===hero))
+  const episode=featured?.episodes.find(e=>e.movie===hero)
+  if (historyOnly) return <section className="history">
+    {!history.length && <p>История пока пуста</p>}
+    {history.map(movie => <button key={movie.id} onClick={() => select(movie.id,true)}>
+      <Film size={18}/><span className="title">{movie.title}</span>
+      <small>{new Date(movie.progress!.watchedAt).toLocaleDateString('ru-RU')}</small>
+      {stamp(position(movie))}<Play size={16}/>
+    </button>)}
+  </section>
   return <>
     {opened && <Episodes card={opened} close={()=>setSeries('')} select={(id,resume)=>{setSeries('');select(id,resume)}}/>}
-    {room.roomId && <section className="hero">
-      {hero && frame(hero)}
+    {hero && !term && <section className="hero">
+      <div className="thumb">{frame(hero)}</div>
       <div className="copy">
         <div className="eyebrow"><TvMinimalPlay size={17}/>
-          {active ? 'Сейчас смотрим' : resume ? 'Продолжить просмотр' : hero ? 'В медиатеке' : 'Совместный просмотр'}
+          {active ? 'Сейчас смотрим' : resume ? 'Продолжить просмотр' : 'В медиатеке'}
         </div>
-        <h1>{hero?.title ?? 'Что смотрим сегодня?'}</h1>
-        {hero ? <>
-          <div className="runtime"><Clock3 size={15}/>{stamp(elapsed)}
-            {hero.rutube ? ' · RUTUBE' : durations[hero.id] ? ' / ' + stamp(durations[hero.id]) : ' · MP4'}
-            {active && (room.state.playing ? ' · Идёт просмотр' : ' · На паузе')}
-          </div>
-          {timeline(hero)}
-          <div className="actions">
-            <button className="primary" onClick={() => select(hero.id, resume)}>
-              <Play size={18} fill="currentColor"/>{active ? 'Вернуться к фильму' : resume ? 'Продолжить' : 'Смотреть'}
-            </button>
-            {!active && resume && <button onClick={() => select(hero.id)}><RotateCcw size={17}/>С начала</button>}
-          </div>
-        </> : <>
-          {addButton}
-        </>}
-      </div>
+        <h1>{featured?.title ?? hero.title}</h1>
+        {episode && <p>Сезон {episode.season} · Серия {episode.number}</p>}
+        <div className="runtime">{timeline(hero)}{stamp(elapsed)}
+          {hero.rutube ? ' · RUTUBE' : durations[hero.id] ? ' / ' + stamp(durations[hero.id]) : ' · MP4'}
+          {active && (room.state.playing ? ' · Идёт просмотр' : ' · На паузе')}
+        </div>
+        <div className="actions">
+          <button className="primary" onClick={() => select(hero.id, resume)}>
+            <Play size={18} fill="currentColor"/>{active ? 'Вернуться к фильму' : resume ? 'Продолжить' : 'Смотреть'}
+          </button>
+          {!active && resume && <button onClick={() => select(hero.id)}><RotateCcw size={17}/>С начала</button>}
+          {featured && <button aria-label="Серии" onClick={()=>setSeries(featured.title)}><List size={18}/></button>}
+        </div>
+    </div>
     </section>}
     <section className="library">
       <div className="tools">
-        <h2>Медиатека <span>{cards.length}</span></h2>
+        <h2>В коллекции <span>{cards.length}</span></h2>
         <button title="Обновить список" aria-label="Обновить список" onClick={refresh}><RefreshCw size={17}/></button>
         {!!cards.length && <>
-          <label className="search"><Search size={17}/><input type="search" aria-label="Поиск по названию"
-            placeholder="Фильм или сериал" value={query} onChange={e => setQuery(e.target.value)}/></label>
+          {searching!==false && <label className="search"><Search size={17}/><input autoFocus={searching} type="search" aria-label="Поиск по названию"
+            placeholder="Фильм или сериал" value={query} onChange={e => setQuery(e.target.value)}/></label>}
           <select aria-label="Сортировка" value={sort} onChange={e => setSort(e.target.value)}>
             <option value="recent">Недавние</option><option value="name">По названию</option>
           </select>
+          <button aria-label="Сеткой" aria-pressed={!list} onClick={()=>setList(false)}><LayoutGrid size={18}/></button>
+          <button aria-label="Списком" aria-pressed={list} onClick={()=>setList(true)}><List size={18}/></button>
         </>}
-        {(hero || !room.roomId) && addButton}
+        {addButton}
       </div>
       {!!jobs.length && <div className="jobs" aria-live="polite">
         {jobs.map(m=><div key={m.id}>
@@ -134,7 +146,7 @@ export function Home({room, select, previews, addButton, refresh}: Props) {
         </div>)}
       </div>}
       {!library.length ? !room.roomId && <p className="emptyLibrary">В медиатеке пока нет видео</p> : !matches.length ? <p>Ничего не найдено</p> :
-        <div className="movies">
+        <div className={list?"movies rows":"movies"}>
           {matches.map(({movie,title,episodes}) => <button key={movie.id} className="movie" disabled={movie.pending && !episodes.length}
             onClick={() => episodes.length ? setSeries(title) : select(movie.id)}>
             <span className="thumb">
@@ -149,13 +161,5 @@ export function Home({room, select, previews, addButton, refresh}: Props) {
           </button>)}
         </div>}
     </section>
-    {!!history.length && !query && <section className="history">
-      <h2>История просмотров</h2>
-      {history.map(movie => <button key={movie.id} onClick={() => select(movie.id,true)}>
-        <Film size={18}/><span className="title">{movie.title}</span>
-        <small>{new Date(movie.progress!.watchedAt).toLocaleDateString('ru-RU')}</small>
-        {stamp(position(movie))}<Play size={16}/>
-      </button>)}
-    </section>}
   </>
 }

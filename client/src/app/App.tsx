@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { Armchair, Settings, LogOut, X, ArrowLeft, Upload, Bookmark, Link2 } from 'lucide-react'
+import { Settings, LogOut, X, ArrowLeft, Upload, Bookmark, Link2 } from 'lucide-react'
 import { useRoom } from '../room/useRoom'
 import { rutubeId, origin } from '../../../shared/sources.ts'
 import { RutubePlayer } from '../player/RutubePlayer'
 import { Player } from '../player/Player'
-import { Lobby } from '../room/Lobby'
+import { Dashboard } from '../library/Dashboard'
 import { Home } from '../library/Home'
 import { useUpload } from '../library/useUpload'
-import { Storage } from '../library/Storage'
-import { Downloads } from '../downloads/Downloads'
 import { Dialog } from '../ui/Dialog'
 import { RoomPanel } from '../room/RoomPanel'
 import { Splitter } from '../room/Splitter'
@@ -23,11 +21,12 @@ export function App() {
   const [channel,setChannel]=useState(page)
   const [settings,setSettings]=useState(location.hash==='#/settings')
   const [library,setLibrary]=useState(false)
-  const [choice,setChoice]=useState<{id:string,resume:boolean}|null>(null)
+  const [linking,setLinking]=useState(false)
+  const [choice,setChoice]=useState<{id:string,resume:boolean,url?:string}|null>(null)
   const [revision,setRevision]=useState(0)
   const [previews, setPreviews] = useState(() => localStorage.getItem('previews') !== 'off')
   useEffect(() => {
-    const navigate = () => { setChannel(page()); setChoice(null); setSettings(location.hash==='#/settings'); setLibrary(false); setError(''); window.scrollTo(0,0) }
+    const navigate = () => { setChannel(page()); setLinking(false); setChoice(null); setSettings(location.hash==='#/settings'); setLibrary(false); setError(''); window.scrollTo(0,0) }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
@@ -61,7 +60,7 @@ export function App() {
   }
 
   const addButton = <button className="upload" disabled={!room || progress !== null} onClick={() => picker.current?.click()}>
-    <Upload size={17}/>{progress === null ? 'Добавить видео' : 'Загружаем · ' + progress + '%'}
+    <Upload size={17}/>{progress === null ? 'Загрузить файл' : 'Загружаем · ' + progress + '%'}
   </button>
   const active=room?.rooms?.find(r=>r.id===channel)
   const linkForm = <form className="linkForm" onSubmit={event => {
@@ -69,26 +68,32 @@ export function App() {
     const video = rutubeId(new FormData(event.currentTarget).get('url'))
     if (!video) return setError('Нужна публичная ссылка вида https://rutube.ru/video/…')
     setError('')
-    send({type:'open',url:origin + '/video/' + video + '/'})
+    const url=origin + '/video/' + video + '/'
+    if (!active) {
+      setLinking(false)
+      setChoice({id:'rutube:'+video,url,resume:false})
+      return
+    }
+    send({type:'open',url})
     setLibrary(false)
   }}>
     <Link2 size={19}/>
     <input required name="url" aria-label="Ссылка на RUTUBE" placeholder="Вставьте ссылку на видео RUTUBE" />
     <button className="primary">Открыть</button>
   </form>
-  return <main onDragOver={e => e.preventDefault()} onDrop={e => {e.preventDefault(); upload(e.dataTransfer.files[0])}}>
+  return <main className={!channel && !settings ? "landing" : undefined} onDragOver={e => e.preventDefault()} onDrop={e => {e.preventDefault(); upload(e.dataTransfer.files[0])}}>
     <input ref={picker} hidden type="file" accept=".mp4,.mkv" onChange={e => {
       upload(e.target.files?.[0])
       e.target.value = ''
     }}/>
-    <header>
-      <a className="brand" href="#/" aria-label="sofaTV — Главная"><Armchair size={32}/>sofa<span>TV</span></a>
+    {(channel || settings) && <header>
+      <a className="brand" href="#/" aria-label="sofaTV — Главная"><img src="/owl44.svg" alt=""/>sofaTV</a>
       {active && <span className="currentRoom">{active.name}</span>}
       <small role="status" title={location.host}><i className={room ? 'online' : ''}/>{room ? roomLabel(location.hostname) : 'Подключение…'}</small>
       {active ? <a href="#/" className="exitRoom"><LogOut size={17}/>Выйти</a>
         : <a href="#/settings" className="gear" title="Настройки" aria-label="Настройки"><Settings size={20}/></a>}
-    </header>
-    {error && <p role="alert">{error}</p>}
+    </header>}
+    {error && !linking && <p role="alert">{error}</p>}
     {settings ? <section className="settings">
       <a href="#/"><ArrowLeft size={18}/>Главная</a>
       <h1>Настройки</h1>
@@ -107,14 +112,18 @@ export function App() {
         localStorage.setItem('previews', e.target.checked ? 'on' : 'off')
       }}/> Показывать кадры из фильмов в медиатеке</label>
     </section> : !room || (channel && !active) || room.roomId!== (channel || null) ? <p>Подключаемся…</p>
-      : !active ? <div className="dashboard">
-        <Lobby rooms={room.rooms} create={name=>{setError('');send({type:'create',name})}}/>
-        <Home room={room} select={(id,resume=false)=>setChoice({id,resume})} previews={previews}
-          addButton={addButton} refresh={()=>{send({type:'refresh'});setRevision(n=>n+1)}}/>
-        <Storage revision={revision}/>
-        <Downloads/>
+      : !active ? <>
+        <Dashboard room={room} revision={revision} previews={previews} upload={addButton}
+          create={name=>{setError('');send({type:'create',name})}}
+          select={(id,resume=false)=>setChoice({id,resume})}
+          link={()=>{setError('');setLinking(true)}}
+          refresh={()=>{send({type:'refresh'});setRevision(n=>n+1)}}/>
+        {linking && <Dialog title="Открыть ссылку RUTUBE" close={()=>{setLinking(false);setError('')}}>
+          {linkForm}
+          {error && <p role="alert">{error}</p>}
+        </Dialog>}
         {choice && <Dialog title="Выберите комнату" close={()=>setChoice(null)}>
-          <p>{room.movies.find(m=>m.id===choice.id)?.title}</p>
+          <p>{room.movies.find(m=>m.id===choice.id)?.title ?? choice.url}</p>
           {room.rooms.map(r=><button key={r.id} className="pickRow" onClick={()=>{
             if (r.current && r.current!==choice.id && !window.confirm('Заменить фильм в комнате «'+r.name+'» для всех участников?')) return
             pending.current={...choice,room:r.id,expected:r.current ?? null}
@@ -123,7 +132,7 @@ export function App() {
             <span>{r.name}</span><small>{r.current===choice.id?'Уже открыт':r.current?'Заменить фильм':r.count?r.count+' онлайн':'Пусто'}</small>
           </button>)}
         </Dialog>}
-      </div>
+      </>
       : <div className="roomLayout" key={active.id}>
         <RoomPanel room={room} send={send} signal={signal}/>
         <Splitter pane="sidebar"/>

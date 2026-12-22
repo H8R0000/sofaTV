@@ -1,15 +1,15 @@
 /* Keep the player, media streams and chat mounted throughout fullscreen. */
 .roomLayout:fullscreen {
-  display:grid; grid-template-rows:minmax(0,1fr); background:#000; border-radius:0;
+  display:grid; grid-template-rows:minmax(0,1fr); background:#000; border-radius:3px;
   grid-template-columns:minmax(0,1fr) 1px min(var(--sidebar,310px),32vw);
 }
 .roomLayout:fullscreen :is(.stage,.screen,.roomPanel) {
-  position:relative; top:auto; height:100%; min-height:0; padding:0; border-radius:0;
+  position:relative; top:auto; height:100%; min-height:0; padding:0; border-radius:3px;
 }
 .roomLayout:fullscreen :is(.bar,.actions,.memberLine,.audioOptions,.voice,h2,.splitter.chat,.member:not(:has(.camera))) {
   display:none;
 }
-.roomLayout:fullscreen .roomPanel { display:flex; flex-direction:column; gap:0; background:#111019 }
+.roomLayout:fullscreen .roomPanel { display:flex; flex-direction:column; gap:0; background:#141413 }
 .roomLayout:fullscreen .peopleCard { display:contents }
 .roomLayout:fullscreen .member { min-height:0; flex:0 1 auto; aspect-ratio:16/9; width:100%; background:black }
 .roomLayout:fullscreen .camera { height:100%; max-height:none; margin:0; border-radius:0 }

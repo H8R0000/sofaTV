@@ -32,7 +32,7 @@ function Selection({job,free,busy,start}:{job:Download,free:number,busy:boolean,
   </>
 }
 
-export function Downloads() {
+export function Downloads({page}:{page:boolean}) {
   const [state,set]=useState<DownloadState>()
   const [open,show]=useState(false)
   const [error,warn]=useState('')
@@ -53,7 +53,7 @@ export function Downloads() {
     const timer=setInterval(read,3000)
     return ()=>{seq.current++;clearInterval(timer)}
   },[busy,state?.enabled])
-  if (!state?.enabled) return null
+  if (!state?.enabled) return page ? <p>{error || (state ? 'qBittorrent не подключён' : 'Подключение…')}</p> : null
   const {job,demo}=state
   async function send(action:string,params:object={}) {
     lock(true)
@@ -69,7 +69,8 @@ export function Downloads() {
   }
   const status=job && labels[job.phase]
   return <section className="downloads">
-    <button onClick={()=>{warn('');show(true)}}><ArrowDownToLine size={18}/>{demo?'Торрент · Демо':'Торрент'}</button>
+    <button className="primary" onClick={()=>{warn('');show(true)}}><ArrowDownToLine size={18}/>{demo?'Торрент · Демо':'Скачать торрент'}</button>
+    {page && !job && <p>Нет активных загрузок</p>}
     {job && <button className="downloadStatus" onClick={()=>show(true)}>
       <span className="title">{job.title}</span>
       <small>{state.error || status} {Math.round(job.progress*100)}%</small>

@@ -2,12 +2,7 @@
 .lobbyHeading { flex-wrap:wrap }
 .lobbyHeading h1 { font-size:25px }
 .lobbyHeading .primary { padding:12px 18px; font-size:14px }
-.roomGrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(265px,100%),1fr)); gap:16px }
-.roomCard { position:relative; isolation:isolate; overflow:hidden; display:flex; flex-direction:column; align-items:stretch; justify-content:space-between; min-height:126px; padding:18px; border-radius:15px; border:1px solid var(--line); background:#211939 }
-.roomCard:before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(20deg,#1d1333,#25164744),url('../assets/night.svg') center 53%/cover; opacity:.72 }
-.roomCard:nth-child(3n+2):before { filter:hue-rotate(-35deg) }
-.roomCard:nth-child(3n):before { filter:hue-rotate(35deg) }
-.roomCard:hover { border-color:var(--violet); background:#342556 }
-.roomCard div { display:flex; align-items:center; gap:8px; color:#eeeaff; font-weight:500 }
+.roomCard { flex-direction:column; align-items:stretch; border-top:1px solid var(--line) }
+.roomCard div { display:flex; align-items:center; gap:8px; color:var(--muted) }
 .roomCard svg:last-child { margin-left:auto }
-.roomCard h2 { overflow-wrap:anywhere; font-size:22px }
+.roomCard h2 { overflow-wrap:anywhere; font-size:18px }

@@ -98,6 +98,10 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
         if (chat.length>50) chat.shift()
         return broadcast(r)
       }
+      if ((input.type==='open' || input.type==='select') && 'expected' in input && input.expected!==current) {
+        socket.send(JSON.stringify({error:'В комнате уже изменили фильм. Выберите его заново.'}))
+        return
+      }
       if (input.type === 'open' && 'url' in input) {
         const video = rutubeId(input.url)
         if (!video) return
@@ -121,10 +125,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
         return broadcast()
       }
       if (input.type === 'select') {
-        if ('expected' in input && input.expected!==current) {
-          socket.send(JSON.stringify({error:'В комнате уже изменили фильм. Выберите его заново.'}))
-          return
-        }
+
         if ('onlyIfEmpty' in input && input.onlyIfEmpty && current) return
         if (input.id === null || (typeof input.id === 'string' && library.movies.some(m => m.id === input.id && !m.pending))) {
           select(r,input.id, 'resume' in input && input.resume === true)

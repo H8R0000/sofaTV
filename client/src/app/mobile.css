@@ -8,10 +8,6 @@
   .brand { margin-right:auto; font-size:21px }
   .brand svg { width:25px; margin-right:5px }
 
-  .copy { width:100%; padding:28px 6% }
-  .hero { min-height:315px }
-  .hero .frame { width:100% }
-  .hero::after { background:linear-gradient(65deg,#100b21f5,#2013348c) }
   .movies { grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px 12px }
   .search { order:4; flex:1 }
   .search input { width:100%; min-width:0 }

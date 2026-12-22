@@ -1,9 +1,9 @@
-.downloads { order:-1; display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:-14px 0 22px }
-.downloads>button:first-child { color:var(--violet); background:var(--fill) }
-.downloadStatus { flex:1; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left }
+.downloads { display:contents }
+.downloadStatus { order:2; flex-basis:100% }
+.downloadStatus { flex:1 0 100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left }
 .downloadStatus progress { grid-column:1/-1 }
 .torrentForm,.torrentForm form { display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
-.torrentForm input[name=magnet] { background:#11101b; padding:12px; border:1px solid var(--line); border-radius:9px }
+.torrentForm input[name=magnet] { background:#141413; padding:12px; border:1px solid var(--line); border-radius:3px}
 .torrentForm button { justify-content:center }
 .torrentForm [role=alert] { color:#ffb664 }
 .episodeFiles { max-height:35dvh; overflow:auto }

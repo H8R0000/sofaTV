@@ -6,7 +6,6 @@ export function Lobby({rooms,create}:{rooms:Snapshot['rooms'],create:(name:strin
   const [editing,setEditing]=useState(false)
   return <section className="lobby">
     <div className="lobbyHeading">
-      <h1>Комнаты</h1>
       {!editing && <button className="primary" onClick={()=>setEditing(true)}><Plus size={18}/>Создать комнату</button>}
     </div>
     {editing && <form className="linkForm" onSubmit={event=>{

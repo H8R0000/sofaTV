@@ -71,6 +71,9 @@ test('room picker detects a change before replacing playback',async t=>{
   const conflict=b.next()
   b.send({type:'select',id:null,expected:null})
   assert.ok('error' in await conflict)
+  const staleLink=b.next()
+  b.send({type:'open',url:'https://rutube.ru/video/'+'a'.repeat(32)+'/',expected:null})
+  assert.ok('error' in await staleLink)
   assert.equal((await connect()).snapshot.current,id)
 })
 

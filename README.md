@@ -15,7 +15,7 @@ Self-hosted video rooms with synchronized playback, text chat, and video calls f
 Requires Git and Node.js 24+. MKV processing requires FFmpeg and ffprobe and removes the server-side MKV after verification. On Windows PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
-git clone --branch v0.5.0 https://github.com/H8R0000/sofaTV.git
+git clone --branch v0.6.0 https://github.com/H8R0000/sofaTV.git
 cd sofaTV
 npm ci
 npm run build

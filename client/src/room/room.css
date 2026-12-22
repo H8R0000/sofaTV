@@ -11,48 +11,48 @@ header>.brand { margin-right:auto }
 .splitter .corner { position:absolute; left:-6px; top:-2px; width:10px; height:8px; cursor:nwse-resize }
 .splitter.diagonal { cursor:nwse-resize }
 .roomLayout:not(:has(.dragging)) .splitter:hover::after,
-.roomLayout:has(.corner:hover):not(:has(.dragging)) .sidebar::after { background:#0090ff; transition-delay:.3s }
-.splitter:is(.dragging,:focus-visible)::after { background:#0090ff; transition:none }
+.roomLayout:has(.corner:hover):not(:has(.dragging)) .sidebar::after { background:var(--accent); transition-delay:.3s }
+.splitter:is(.dragging,:focus-visible)::after { background:var(--accent); transition:none }
 .roomLayout:has(.dragging) { user-select:none }
 .roomLayout:has(.dragging) iframe { pointer-events:none }
 .stage { grid-area:1/1; min-width:0; container-type:inline-size }
 .stage .movies { grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr)) }
 .roomPanel { grid-area:1/3; min-width:0; position:sticky; z-index:3; top:14px; height:clamp(466px,calc(100dvh - 138px),1050px); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) 1px var(--chat,200px) }
-.peopleCard,.chatCard { padding:14px; min-width:0; min-height:0; background:var(--fill); border:1px solid var(--line); border-radius:14px }
+.peopleCard,.chatCard { padding:14px; min-width:0; min-height:0; background:var(--fill); border:1px solid var(--line); border-radius:3px }
 .peopleCard { overflow:auto; container-type:size }
 .chatCard { display:flex; flex-direction:column }
 .memberLine { display:flex; align-items:center; gap:3px }
-.memberLine .device { padding:8px; background:#ffffff08; border-radius:9px }
-.memberLine .device:hover { background:#b69aff24 }
-.camera { display:block; width:100%; aspect-ratio:16/9; max-height:clamp(80px,calc(50cqh - 108px),320px); object-fit:contain; background:#100e18; border-radius:10px; margin-bottom:5px }
+.memberLine .device { padding:8px; background:#ffffff08; border-radius:3px }
+.memberLine .device:hover { background:#ff799124 }
+.camera { display:block; width:100%; aspect-ratio:16/9; max-height:clamp(80px,calc(50cqh - 108px),320px); object-fit:contain; background:#141413; border-radius:0; margin-bottom:5px }
 .camera.mirror { transform:scaleX(-1) }
 .roomPanel h2,.callState,.audioOptions label { display:flex; align-items:center; gap:9px }
 .roomPanel h2 { font-size:17px; margin-bottom:14px }
-.roomPanel h2 svg,.chatLog strong { color:var(--violet) }
+.roomPanel h2 svg,.chatLog strong { color:var(--accent) }
 .roomPanel h2 span,.callState button { margin-left:auto }
 .person { flex:1; min-width:0; padding:8px 4px; gap:6px; text-align:left }
 .person:disabled { opacity:1; background:transparent }
 .personName { margin-right:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .person small { font-size:12px }
-.avatar { display:grid; place-items:center; height:30px; width:30px; flex:none; border-radius:50%; color:#d5c3fa; background:#473563 }
+.avatar { display:grid; place-items:center; height:30px; width:30px; flex:none; border-radius:50%; color:#f1f0eb; background:#733747 }
 .member:nth-child(odd) .avatar { color:#abebdc; background:#20453e }
-.personName[aria-current] { color:#cfbaff; font-size:16px; font-weight:800 }
-.member .person:has([aria-current]) .avatar { background:#7952d4; color:white; box-shadow:0 0 0 1px var(--violet) }
+.personName[aria-current] { color:#f1f0eb; font-size:16px; font-weight:800 }
+.member .person:has([aria-current]) .avatar { background:#733747; color:white; box-shadow:0 0 0 1px var(--accent) }
 .person[aria-expanded=true] svg:last-child { transform:rotate(180deg) }
-.audioOptions { background:#100e19; padding:5px; border-radius:12px; margin:4px 0 }
+.audioOptions { background:#141413; padding:5px; border-radius:3px; margin:4px 0 }
 .audioOptions label { padding:9px; font-size:13px; font-variant-numeric:tabular-nums }
 .audioOptions input { min-width:0; flex:1 }
 .chatLog { margin:0 0 8px; border-top:1px solid var(--line); min-height:0; flex:1; overflow:auto; overflow-wrap:anywhere; font-size:15px }
 .chatLog p { margin:10px 0; line-height:1.45 }
 .chatLog strong { margin-right:5px }
-.roomPanel .linkForm { margin:0; background:#100e19 }
+.roomPanel .linkForm { margin:0; background:#141413 }
 .roomPanel .linkForm button { padding:10px }
 @media(min-width:981px) {
-  .roomLayout { background:var(--fill); border-radius:14px }
-  .stage { padding:14px; background:#100f19; border-radius:14px 0 0 14px; min-height:100% }
-  .roomPanel .peopleCard { border:0; border-radius:0 14px 0 0 }
-  .roomPanel .chatCard { border:0; border-radius:0 0 14px 0 }
-  .stage .screen { border-radius:10px }
+  .roomLayout { background:var(--fill); border-radius:3px }
+  .stage { padding:14px; background:#141413; border-radius:0; min-height:100% }
+  .roomPanel .peopleCard { border:0; border-radius:3px }
+  .roomPanel .chatCard { border:0; border-radius:3px }
+  .stage .screen { border-radius:0 }
 }
 @media(max-width:980px) {
   .roomLayout { display:flex; flex-direction:column }
@@ -63,7 +63,7 @@ header>.brand { margin-right:auto }
   .camera { max-height:250px; object-fit:contain }
   .currentRoom { order:4; width:100% }
 }
-.voice { margin-top:12px; padding:6px; border-radius:14px; background:#b69aff0c }
+.voice { margin-top:12px; padding:6px; border-radius:3px; background:#ff79910c }
 .voice>button { color:#87e8bc; background:#49d6971a; border:1px solid #65d9ad30; width:100%; justify-content:center }
 .person .level { flex:none; height:9px; width:9px; border-radius:50%; background:#68637a; margin:0 4px }
 .person .speaking { background:#65d9ad; box-shadow:0 0 9px #65d9ad88 }
