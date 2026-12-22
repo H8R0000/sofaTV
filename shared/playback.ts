@@ -8,7 +8,9 @@ export type Playback = {
 export type Command = { type: 'play' | 'pause' } | { type: 'seek', position: number }
 export type BufferCommand = {type:'prepare'} | {type:'ready',token:string}
 export type Progress = { position: number, watchedAt: number, title?: string }
-export type Movie = { id: string, title: string, progress?: Progress, rutube?: string, saved?: boolean, poster?:string, bytes?:number }
+export const subtitleCodes=['ru','ru.forced','en'] as const
+export type SubtitleCode=typeof subtitleCodes[number]
+export type Movie = { id: string, title: string, progress?: Progress, rutube?: string, saved?: boolean, poster?:string, bytes?:number, subtitles?:SubtitleCode[] }
 export type Snapshot = {
   state: Playback, serverNow:number, names:string[], viewers: number, current: string | null, movies: Movie[]
   self:string, members:string[], preparing:string|null

@@ -33,6 +33,21 @@ export function bufferedAhead(ranges:TimeRanges,position:number) {
   return 0
 }
 
+export function bufferSegments(ranges:TimeRanges,duration:number) {
+  const segments:{left:number,width:number}[]=[]
+  if (!Number.isFinite(duration) || duration<=0) return segments
+  for (let i=0;i<ranges.length;i++) {
+    const start=Math.max(0,ranges.start(i))
+    const end=Math.min(duration,ranges.end(i))
+    if (end>start) segments.push({left:100*start/duration,width:100*(end-start)/duration})
+  }
+  return segments
+}
+
+export function readyToStart(ahead:number,remaining:number,local:boolean,seeking:boolean) {
+  return !seeking && (local || ahead>=Math.min(5,remaining)-0.05)
+}
+
 export function adjustMp4Rate(el:HTMLVideoElement,target:number) {
   let rate = 1
   if (!el.paused && !el.seeking && Math.abs(target-el.currentTime)>1 && bufferedAhead(el.buffered,el.currentTime)>=5) {

@@ -1,6 +1,22 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { syncPlayer, type VideoPlayer, adjustMp4Rate, matchesCopy, bufferedAhead } from './player.ts'
+import * as mp4 from './player.ts'
+
+test('MP4 timeline preserves gaps after seeking and clips ranges to the duration',()=>{
+  const ranges={length:2,start:(i:number)=>[0,30][i],end:(i:number)=>[10,50.02][i]}
+  assert.deepEqual(mp4.bufferSegments(ranges,50),[{left:0,width:20},{left:60,width:40}])
+  assert.deepEqual(mp4.bufferSegments(ranges,0),[])
+  assert.deepEqual(mp4.bufferSegments(ranges,NaN),[])
+})
+
+test('MP4 readiness counts only contiguous data up to the end and excludes pending seeks',()=>{
+  assert.equal(mp4.readyToStart(4,20,false,false),false)
+  assert.equal(mp4.readyToStart(5,20,false,false),true)
+  assert.equal(mp4.readyToStart(2,2,false,false),true)
+  assert.equal(mp4.readyToStart(0,20,true,false),true)
+  assert.equal(mp4.readyToStart(10,20,true,true),false)
+})
 
 test('only contiguous MP4 data ahead of the playhead counts',()=>{
   const ranges={length:2,start:(i:number)=>[0,20][i],end:(i:number)=>[9,35][i]}

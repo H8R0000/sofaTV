@@ -1,8 +1,10 @@
 import { useRef, useEffect, useState } from 'react'
 import { Pause, Play, Volume2, VolumeX, RotateCcw, RotateCw, RefreshCw, Download, FolderOpen } from 'lucide-react'
 import { FullscreenButton } from './FullscreenButton'
-import { positionAt, type Playback, type Command, type Movie, type BufferCommand } from '../../shared/playback.ts'
-import { syncPlayer, htmlPlayer, adjustMp4Rate, bufferedAhead, matchesCopy, type VideoPlayer } from '../../shared/player.ts'
+import { positionAt, type Playback, type Command, type Movie, type BufferCommand, type SubtitleCode } from '../../shared/playback.ts'
+import { syncPlayer, htmlPlayer, adjustMp4Rate, bufferedAhead, bufferSegments, readyToStart, matchesCopy, type VideoPlayer } from '../../shared/player.ts'
+
+const subtitleNames:Record<SubtitleCode,string>={ru:'Русские','ru.forced':'Русские · форсированные',en:'English'}
 
 function time(value: number) {
   const seconds = Math.floor(value)
@@ -15,6 +17,7 @@ type Controls = {preparing:string|null,state: Playback, send: (cmd: Command | Bu
 export function Player({movie,...controls}:Controls & {movie:Movie}) {
   const remote='/video/'+movie.id
   const [copy,setCopy]=useState('')
+  const [subtitle,setSubtitle]=useState<SubtitleCode|''>('')
   const [error,setError]=useState('')
   const picker=useRef<HTMLInputElement>(null)
   const check=useRef<AbortController | null>(null)
@@ -35,7 +38,9 @@ export function Player({movie,...controls}:Controls & {movie:Movie}) {
     }
   }
   return <>
-    <Screen key={copy || remote} src={copy || remote} {...controls}/>
+    <Screen key={copy || remote} src={copy || remote} movie={movie}
+      subtitle={subtitle && movie.subtitles?.includes(subtitle) ? subtitle : ''}
+      setSubtitle={setSubtitle} {...controls}/>
     <div className="actions">
       {copy ? <>
         <span>Локальная копия</span>
@@ -54,7 +59,9 @@ export function Player({movie,...controls}:Controls & {movie:Movie}) {
   </>
 }
 
-function Screen({src, state, send, volumeRef,preparing}:Controls & {src:string}) {
+function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle}:Controls & {
+  src:string,movie:Movie,subtitle:SubtitleCode|'',setSubtitle:(code:SubtitleCode|'')=>void
+}) {
   const video = useRef<HTMLVideoElement>(null)
   const adapter = useRef<VideoPlayer | null>(null)
   const [duration, setDuration] = useState(0)
@@ -63,6 +70,18 @@ function Screen({src, state, send, volumeRef,preparing}:Controls & {src:string})
   const [volume, setVolume] = useState(volumeRef.current)
   const [blocked, setBlocked] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [trackError,setTrackError]=useState(false)
+  const [waiting,setWaiting]=useState(false)
+  const [readyToken,setReadyToken]=useState('')
+  const [segments,setSegments]=useState<ReturnType<typeof bufferSegments>>([])
+  const [ahead,setAhead]=useState(0)
+  const local=src.startsWith('blob:')
+
+  function updateBuffer(el:HTMLVideoElement) {
+    const ranges=el.buffered
+    setSegments(bufferSegments(ranges,el.duration))
+    setAhead(Math.floor(bufferedAhead(ranges,el.currentTime)))
+  }
 
   useEffect(() => {
     const el = video.current!
@@ -91,16 +110,15 @@ function Screen({src, state, send, volumeRef,preparing}:Controls & {src:string})
     if (!preparing || !duration) return
     const el=video.current!
     const check=()=>{
-      if (el.seeking || el.error) return
-      const end=Math.min(duration,el.currentTime+5)
-      if (!src.startsWith('blob:') && el.currentTime+bufferedAhead(el.buffered,el.currentTime)<end-0.05) return
+      if (el.error || !readyToStart(bufferedAhead(el.buffered,el.currentTime),duration-el.currentTime,local,el.seeking)) return
       window.clearInterval(timer)
+      setReadyToken(preparing)
       send({type:'ready',token:preparing})
     }
     const timer=window.setInterval(check,200)
     check()
     return ()=>window.clearInterval(timer)
-  },[preparing,duration,src])
+  },[preparing,duration,local])
 
   function seek(position: number) {
     send({type:'seek', position:Math.max(0, Math.min(position, duration))})
@@ -120,31 +138,63 @@ function Screen({src, state, send, volumeRef,preparing}:Controls & {src:string})
     video.current!.volume = value
     setVolume(value)
   }
-  return <div className="screen">
-    <video src={src} playsInline preload="auto" ref={video} onError={() => setFailed(true)}
-      onWaiting={e=>{e.currentTarget.playbackRate=1}}
-      onLoadedMetadata={e => { e.currentTarget.volume = volumeRef.current; setDuration(e.currentTarget.duration) }}
-      onTimeUpdate={e => setCurrent(e.currentTarget.currentTime)}
+  const shown=drag ?? current
+  const reserve=local ? 'Локальная копия' : 'Загружено вперёд: '+ahead+' с'
+  return <div className="screen mp4">
+    <video src={src} playsInline preload="auto" ref={video} onError={e => {if (e.target===e.currentTarget) setFailed(true)}}
+      onWaiting={e=>{e.currentTarget.playbackRate=1;setWaiting(!e.currentTarget.paused)}}
+      onPlaying={()=>setWaiting(false)} onPause={()=>setWaiting(false)}
+      onLoadedMetadata={e => { e.currentTarget.volume = volumeRef.current; setDuration(e.currentTarget.duration); updateBuffer(e.currentTarget) }}
+      onProgress={e=>updateBuffer(e.currentTarget)}
+      onSeeked={e=>updateBuffer(e.currentTarget)}
+      onTimeUpdate={e => {setCurrent(e.currentTarget.currentTime);updateBuffer(e.currentTarget)}}
       onEnded={() => { if (state.playing) send({type:'pause'}) }}
-      onClick={() => duration && toggle()}/>
+      onClick={() => duration && toggle()}>
+      {subtitle && <track key={subtitle} kind="subtitles" label={subtitleNames[subtitle]}
+        srcLang={subtitle.split('.')[0]} src={'/video/'+movie.id+'/subtitles/'+subtitle}
+        ref={el=>{if (el) el.track.mode='showing'}}
+        onError={()=>setTrackError(true)}/>}
+    </video>
     {failed ? <p className="notice">Не удалось открыть MP4. Проверьте кодеки файла и попробуйте H.264 / AAC.</p>
       : blocked && <button className="notice primary" onClick={toggle}>Включить просмотр</button>}
-    {preparing && !failed && <button className="notice primary" onClick={toggle}>Подготовка видео · Отмена</button>}
+    {preparing && !failed && <button className="notice primary" onClick={toggle}>
+      {readyToken===preparing ? 'Ожидание участников' : 'Подготовка видео'} · Отмена
+    </button>}
+    {waiting && state.playing && !preparing && !failed && !blocked &&
+      <span className="notice buffering" role="status">Буферизация…</span>}
     <div className="controls">
-      <input aria-label="Позиция" type="range" min="0" max={duration} step="0.1" value={drag ?? current}
-        onChange={e => setDrag(Number(e.target.value))}
-        onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
-        onPointerUp={e=>{seek(Number(e.currentTarget.value));setDrag(null)}}
-        onPointerCancel={()=>setDrag(null)}
-        onKeyUp={()=>{if(drag!==null) seek(drag);setDrag(null)}}
-        onBlur={()=>setDrag(null)}/>
+      <div className="timeline" title={reserve}>
+        <div className="rail" aria-hidden="true">
+          {segments.map(({left,width},i)=><span key={i} style={{left:left+'%',width:width+'%'}}/>)}
+          <span className="played" style={{width:(duration ? 100*shown/duration : 0)+'%'}}/>
+        </div>
+        <input aria-label="Позиция" aria-valuetext={time(shown)+'. '+reserve} type="range" min="0" max={duration} step="0.1" value={shown}
+          onChange={e => setDrag(Number(e.target.value))}
+          onPointerDown={e=>e.currentTarget.setPointerCapture(e.pointerId)}
+          onPointerUp={e=>{seek(Number(e.currentTarget.value));setDrag(null)}}
+          onPointerCancel={()=>setDrag(null)}
+          onKeyUp={()=>{if(drag!==null) seek(drag);setDrag(null)}}
+          onBlur={()=>setDrag(null)}/>
+      </div>
       <div className="row">
         <button title="Назад на 10 секунд" onClick={() => seek(current-10)}><RotateCcw/></button>
         <button title="Пуск или пауза" disabled={!duration && !preparing} onClick={toggle}>
           {(state.playing || preparing) && !blocked ? <Pause fill="currentColor"/> : <Play fill="currentColor"/>}
         </button>
         <button title="Вперёд на 10 секунд" onClick={() => seek(current+10)}><RotateCw/></button>
-        <time>{time(drag ?? current)} / {time(duration)}</time>
+        <time>{time(shown)} / {time(duration)}
+          {!local && <span className="reserve" title={reserve}>+{ahead} с</span>}
+        </time>
+        {!!movie.subtitles?.length && <label className={subtitle ? 'subtitles active' : 'subtitles'} title={subtitle ? subtitleNames[subtitle] : 'Субтитры'}>
+          <span aria-hidden="true">CC</span>
+          <select aria-label="Субтитры" value={subtitle} onChange={e=>{
+            setTrackError(false)
+            setSubtitle(movie.subtitles?.find(code=>code===e.target.value) ?? '')
+          }}>
+            <option value="">Выкл.</option>
+            {movie.subtitles.map(code=><option key={code} value={code}>{subtitleNames[code]}</option>)}
+          </select>
+        </label>}
         <button title="Синхронизировать с комнатой" disabled={!duration} onClick={()=>{
           void syncPlayer(adapter.current!,state,Date.now(),true).catch(()=>setBlocked(true))
         }}><RefreshCw/></button>
@@ -153,6 +203,7 @@ function Screen({src, state, send, volumeRef,preparing}:Controls & {src:string})
           onChange={e => sound(Number(e.target.value))}/>
         <FullscreenButton/>
       </div>
+      {trackError && subtitle && <small role="alert">Не удалось загрузить субтитры</small>}
     </div>
   </div>
 }

@@ -6,7 +6,7 @@ import { createWriteStream, existsSync, readdirSync, readFileSync, writeFileSync
 import { rename, rm } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
 import type { Readable } from 'node:stream'
-import { initial, applyCommand, positionAt, type Snapshot } from '../shared/playback.ts'
+import { initial, applyCommand, positionAt, subtitleCodes, type Snapshot } from '../shared/playback.ts'
 import { openHistory } from './history.ts'
 import { openRooms, Room } from './rooms.ts'
 import { statSync } from 'node:fs'
@@ -117,6 +117,7 @@ export function createApp(folder: string, access?:Access, lookup = rutubeInfo) {
   function refresh() {
     const ids = new Map([...files].map(([id,name]) => [name,id]))
     const entries = readdirSync(folder, {withFileTypes:true})
+    const sidecars=new Set(entries.filter(e=>e.isFile() && e.name.endsWith('.vtt')).map(e=>e.name))
     files.clear()
     movies = []
     for (const entry of entries) {
@@ -125,7 +126,9 @@ export function createApp(folder: string, access?:Access, lookup = rutubeInfo) {
       const id = ids.get(name) ?? crypto.randomUUID()
       files.set(id, name)
       const title = name.replace(/\.mp4$/i, '').replace(/^movie-[a-f0-9-]{36}-?/i, '')
-      movies.push({id, title: title || 'Видео · ' + name.slice(6,12), bytes:statSync(resolve(folder,name)).size, progress:history.get(name)})
+      const tracks=subtitleCodes.filter(code=>sidecars.has(name+'.'+code+'.vtt'))
+      movies.push({id, title: title || 'Видео · ' + name.slice(6,12), bytes:statSync(resolve(folder,name)).size,
+        subtitles:tracks.length ? tracks : undefined, progress:history.get(name)})
     }
     for (const id of saved.keys()) addLink(id)
     for (const id of history.keys()) if (/^rutube:[a-f0-9]{32}$/.test(id)) addLink(id)
@@ -135,6 +138,13 @@ export function createApp(folder: string, access?:Access, lookup = rutubeInfo) {
     }
   }
   refresh()
+  app.get<{Params:{id:string,code:string}}>('/video/:id/subtitles/:code',async(request,reply)=>{
+    const {id,code}=request.params
+    const name=files.get(id)
+    if (!name || !movies.find(m=>m.id===id)?.subtitles?.some(track=>track===code))
+      return reply.code(404).send()
+    return reply.header('Cache-Control','no-store').type('text/vtt; charset=utf-8').sendFile(name+'.'+code+'.vtt',folder)
+  })
   app.get<{Params:{id:string}}>('/video/:id', async (request, reply) => {
     const name = files.get(request.params.id)
     if (!name) return reply.code(404).send()

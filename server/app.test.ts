@@ -34,6 +34,33 @@ async function setup(t: TestContext, lan?:Parameters<typeof createApp>[1]) {
   return {app, dir, connect}
 }
 
+test('MP4 subtitles are discovered on refresh and served only for the matching film',async t=>{
+  const {connect,dir,app}=await setup(t)
+  const a=await connect()
+  const movie=a.snapshot.movies[0]
+  assert.equal(movie.subtitles,undefined)
+  const vtt='WEBVTT\n\n00:00:00.000 --> 00:00:01.000\nHello\n'
+  for (const file of ['first.mp4.ru.forced.vtt','first.mp4.en.vtt','another.mp4.ru.vtt'])
+    await writeFile(join(dir,file),vtt)
+  const refreshed=a.next()
+  a.send({type:'refresh'})
+  const updated=(await refreshed).movies
+  assert.equal(updated.length,1)
+  assert.deepEqual(updated[0].subtitles,['ru.forced','en'])
+  const url='/video/'+movie.id+'/subtitles/'
+  const subtitle=await app.inject({url:url+'en',headers})
+  assert.equal(subtitle.statusCode,200)
+  assert.match(String(subtitle.headers['content-type']),/^text\/vtt/)
+  assert.equal(subtitle.body,vtt)
+  for (const key of ['ru','constructor','%2e%2e%2fother'])
+    assert.equal((await app.inject({url:url+key,headers})).statusCode,404)
+  await rm(join(dir,'first.mp4.en.vtt'))
+  const after=a.next()
+  a.send({type:'refresh'})
+  assert.deepEqual((await after).movies[0].subtitles,['ru.forced'])
+  assert.equal((await app.inject({url:url+'en',headers})).statusCode,404)
+})
+
 test('lobby creates persistent rooms with separate playback, chat and calls',{timeout:5000},async t=>{
   const {connect,dir}=await setup(t)
   const lobby=await connect(headers,'')
