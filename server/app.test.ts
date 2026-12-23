@@ -5,6 +5,9 @@ import { mkdir, mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createApp } from './app.ts'
+import Fastify from 'fastify'
+import { openLibrary } from './library/library.ts'
+import { registerRemoval } from './library/removal.ts'
 import type { Snapshot } from '../shared/playback.ts'
 
 const headers = { host:'localhost', origin:'http://localhost' }
@@ -70,6 +73,32 @@ test('removal previews the whole selection and rechecks rooms before deleting me
   for (const name of ['first.mp4','second.mp4','first.mp4.ru.vtt','first.mp4.hls'])
     await assert.rejects(readFile(join(dir,name)),{code:'ENOENT'})
   assert.deepEqual(JSON.parse(await readFile(join(dir,'.sofatv-history.json'),'utf8')),[])
+})
+
+test('only failed MKV imports can be removed and retry protects the source',async t=>{
+  const {dir}=await setup(t)
+  const file=join(dir,'episode.mkv')
+  await writeFile(file,'original')
+  const library=openLibrary(dir,new Map())
+  const job=library.imports.get('episode.mkv')!
+  const app=Fastify()
+  t.after(()=>app.close())
+  registerRemoval(app,library,()=>{})
+  const request=(version?:string)=>app.inject({method:version?'DELETE':'POST',url:'/video/removal',payload:{ids:[job.id],version}})
+  assert.equal((await request()).statusCode,409)
+  job.problem='Ошибка'
+  const preview=await request()
+  assert.equal(preview.statusCode,200)
+  const {bytes,version}=preview.json()
+  assert.equal(bytes,8)
+  job.problem=undefined
+  assert.equal((await request(version)).statusCode,409)
+  assert.equal(await readFile(file,'utf8'),'original')
+  job.problem='Ошибка'
+  assert.equal((await request(version)).statusCode,200)
+  await assert.rejects(readFile(file),{code:'ENOENT'})
+  assert.equal(library.imports.size,0)
+  assert.equal(await readFile(join(dir,'first.mp4'),'utf8'),'0123456789')
 })
 
 test('a foreign file added to HLS after preview protects the entire selection',async t=>{

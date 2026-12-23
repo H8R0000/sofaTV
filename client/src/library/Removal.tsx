@@ -7,7 +7,7 @@ import type { Movie } from '../../../shared/playback.ts'
 export type Selection={label:string,ids:string[]}
 
 export function Remove({label,movies,choose}:{label:string,movies:Movie[],choose:(selection:Selection)=>void}) {
-  if (movies.some(m=>m.rutube || m.pending)) return null
+  if (movies.some(m=>m.rutube || (m.pending && !m.problem))) return null
   const title='Удалить '+label
   return <button className="removeVideo" title={title} aria-label={title}
     onClick={()=>choose({label,ids:movies.map(m=>m.id)})}><Trash2 size={17}/></button>

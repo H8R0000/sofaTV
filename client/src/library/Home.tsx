@@ -153,6 +153,7 @@ export function Home({room, select, previews, addButton, refresh, searching, his
           <span className="title" title={m.title}>{m.title}</span>
           <small>{m.problem || m.stage || 'В очереди'}</small>
           {m.problem && <button onClick={refresh}>Повторить</button>}
+          {m.problem && <Remove label={m.title+'.mkv'} movies={[m]} choose={setRemoval}/>}
         </div>)}
       </div>}
       {!library.length ? <p className="emptyLibrary">В медиатеке пока нет видео</p> : !matches.length ? <p>Ничего не найдено</p> :

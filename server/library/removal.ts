@@ -10,8 +10,10 @@ function plan(library:Library, ids:string[]) {
   const hash=createHash('sha256')
   let bytes=0
   const items=ids.map(id=>{
-    const name=library.files.get(id)
     const movie=library.movies.find(m=>m.id===id)
+    const name=movie?.pending && movie.problem
+      ? [...library.imports].find(([,item])=>item===movie)?.[0]
+      : library.files.get(id)
     if (!name || !movie) throw new Error()
     const path=join(root,name)
     if (realpathSync(path)!==path) throw new Error()

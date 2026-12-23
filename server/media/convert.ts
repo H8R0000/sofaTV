@@ -45,11 +45,17 @@ export async function convert(source:string,free:()=>number,stage:(value:string)
   if (existsSync(target) || existsSync(join(dirname(source),name))) throw new ImportError('MP4 уже существует')
   const info=await probe(source,true)
   const duration=Number(info.format.duration)
-  const videos=info.streams.filter(t=>t.codec_type==='video')
-  const audio=info.streams.filter(t=>t.codec_type==='audio')
-  const subtitles=subtitleFiles(info.streams.filter(t=>t.codec_type==='subtitle'))
+  // WebVTT has no embedded fonts. Do not extract or install the attachments.
+  const tracks=info.streams.filter(t=>{
+    if (t.codec_type!=='attachment') return true
+    if (t.codec_name==='ttf' || t.codec_name==='otf') return false
+    throw new ImportError('Неподдерживаемое вложение MKV')
+  })
+  const videos=tracks.filter(t=>t.codec_type==='video')
+  const audio=tracks.filter(t=>t.codec_type==='audio')
+  const subtitles=subtitleFiles(tracks.filter(t=>t.codec_type==='subtitle'))
   if (videos.length!==1 || videos[0].disposition?.attached_pic || !audio.length ||
-    info.streams.length!==1+audio.length+subtitles.length || !(duration>0 && Number.isFinite(duration)))
+    tracks.length!==1+audio.length+subtitles.length || !(duration>0 && Number.isFinite(duration)))
     throw new ImportError('Неподдерживаемые дорожки MKV')
   const copy=videos[0].codec_name==='h264' && videos[0].pix_fmt==='yuv420p'
   const estimate=2*Math.max(Number(original.size),copy?0:duration*1000000)+duration*(audio.length+1)*24000
@@ -58,7 +64,8 @@ export async function convert(source:string,free:()=>number,stage:(value:string)
   try {
     const file=join(temp,name)
     stage('Подготовка MP4')
-    const args=['-f','matroska','-i',source,'-map','0:v:0','-map','0:a:0',
+    // FFmpeg otherwise adds a chapter data stream to the two-track MP4.
+    const args=['-f','matroska','-i',source,'-map_chapters','-1','-map','0:v:0','-map','0:a:0',
       ...(copy?['-c:v','copy']:['-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','-threads','2']),
       '-c:a','aac','-ac','2','-b:a','192k','-movflags','+faststart',file]
     subtitles.forEach((code,i)=>args.push('-map','0:s:'+i,'-c:s','webvtt',file+'.'+code+'.vtt'))
