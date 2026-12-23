@@ -4,6 +4,7 @@ import type { Snapshot } from '../../../shared/playback.ts'
 import { Voice, type Signal } from '../room/Voice'
 import { roomLabel } from '../room/room.ts'
 import { Avatar } from './Appearance'
+import { Puppy } from '../puppy/Puppy'
 
 const links=[
   {id:'library',title:'Медиатека',icon:Library,path:''},
@@ -59,6 +60,7 @@ export function Navigation({tab,room,people,stage,send,signal}:Props) {
           </a>
         )}</nav>
         <div className="navVoice" ref={setRoster}/>
+        <Puppy room={tab==='room'} playing={tab==='room' && (!!room.presenter || (!!room.current && room.state.playing))}/>
       </div>
       <Voice room={room} signal={signal} send={send} roster={roster} people={people} stage={stage} joinButton={joinButton}/>
       <a className="profile" href="#/settings" aria-label="Настройки профиля" title="Настройки профиля">

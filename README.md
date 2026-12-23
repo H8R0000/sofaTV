@@ -11,6 +11,7 @@ A self-hosted video room with synchronized playback, text chat, and video calls 
 - Share a screen or browser tab in a call, with audio when available.
 - Keep cameras and chat visible in full screen.
 - Stay in a call while browsing the library. Choose a theme and profile avatar.
+- Pet and move a pixel puppy that naps during playback.
 - Review the estimated space savings before deleting movies, episodes, seasons, or entire series.
 
 ## Quick start
@@ -18,7 +19,7 @@ A self-hosted video room with synchronized playback, text chat, and video calls 
 Requires Git and Node.js 24+. MKV processing requires FFmpeg and ffprobe and removes the server-side MKV after verification. On Windows PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
-git clone --branch v0.8.0 https://github.com/H8R0000/sofaTV.git
+git clone --branch v0.9.0 https://github.com/H8R0000/sofaTV.git
 cd sofaTV
 npm ci
 npm run build

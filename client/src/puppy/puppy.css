@@ -1,0 +1,13 @@
+.puppyRun { position:fixed; inset:6px 6px 6px calc(var(--nav-width) + 6px); pointer-events:none }
+.puppyRun .puppy { position:absolute; bottom:0; left:0; touch-action:none; cursor:grab }
+.puppyRun .puppy:active { cursor:grabbing }
+.puppyDock { display:flex; justify-content:center; margin:auto 0 6px }
+.puppy { display:block; padding:0; width:min(80px,100%); aspect-ratio:1; pointer-events:auto; user-select:none }
+.puppy:hover { background:transparent }
+.puppy canvas { display:block; width:100%; height:100%; image-rendering:pixelated; pointer-events:none }
+.dashboard:has(.puppyRun) .workspace { padding-bottom:92px }
+.navigation:where(:has(.puppyRun)) { z-index:4 }
+@media(max-width:890px) {
+  .navigation:not(.compact) .puppyRun { display:none }
+}
+:root:has(:fullscreen) .puppyDock { display:none }
