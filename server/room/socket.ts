@@ -32,7 +32,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       const snapshot:Snapshot={state,serverNow:Date.now(),names:Array.from(members.keys(),c=>names.get(c)!),
         avatars:Array.from(members.keys(),c=>avatars.get(c) ?? null),
         viewers:members.size,current,movies:library.movies,preparing:r.pending?.token ?? null,members:[...members.values()],chat,voice:[...voice],
-        self,roomId:r.id || null,rooms:list,created:client===creator ? created : undefined}
+        self,presenter:r.presenter,roomId:r.id || null,rooms:list,created:client===creator ? created : undefined}
       client.send(JSON.stringify(snapshot))
     }
     void library.loadCovers(() => clients.size > 0, broadcast)
@@ -97,7 +97,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
         return broadcast(r)
       }
       if (input.type==='voice' && 'enabled' in input && typeof input.enabled==='boolean') {
-        if (!input.enabled) voice.delete(self)
+        if (!input.enabled) r.leaveCall(self)
         else if (voice.size<2) voice.add(self)
         return broadcast(r)
       }
@@ -116,6 +116,18 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
         if (chat.length>50) chat.shift()
         return broadcast(r)
       }
+      if (input.type==='screen' && 'enabled' in input && typeof input.enabled==='boolean') {
+        if (input.enabled && voice.has(self) && !r.presenter) {
+          r.cancelStart()
+          if (current) {
+            r.state=applyCommand(state,{type:'pause'},Date.now())
+            remember(r)
+          }
+          r.presenter=self
+        } else if (!input.enabled && r.presenter===self) r.presenter=null
+        return broadcast(r)
+      }
+      if (r.presenter) return
       if ((input.type==='open' || input.type==='select') && 'expected' in input && input.expected!==current) {
         socket.send(JSON.stringify({error:'В комнате уже изменили фильм. Выберите его заново.'}))
         return
@@ -174,7 +186,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       sessions.delete(socket)
       if (r===lobby) return
       members.delete(socket)
-      voice.delete(self)
+      r.leaveCall(self)
       stopWatching(r,self)
       if (!members.size) chat.length=0
       broadcast()

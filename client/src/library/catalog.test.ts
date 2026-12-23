@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { catalog, removalSummary } from './catalog.ts'
+import { catalog, removalSummary, featuredMovie } from './catalog.ts'
+
+test('feature prioritizes the room, then resume, then available movies',()=>{
+  const first={id:'a',title:'A'}
+  const paused={id:'b',title:'B',progress:{position:15,watchedAt:1}}
+  const pending={id:'c',title:'C',pending:true}
+  const recent=[pending,first,paused]
+  assert.equal(featuredMovie(recent,first),first)
+  assert.equal(featuredMovie(recent,undefined),paused)
+  assert.equal(featuredMovie([pending,first],undefined),first)
+  assert.equal(featuredMovie([pending],undefined),undefined)
+})
 
 test('removal shows a rounded estimate and counts only multiple videos',()=>{
   assert.equal(removalSummary(1,323.48*1024**2),'≈ 323 МиБ')

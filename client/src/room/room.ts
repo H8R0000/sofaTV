@@ -1,5 +1,10 @@
 export type Pane='sidebar'|'chat'
 
+export function signalBars(ping:number|null) {
+  if (ping===null) return 0
+  return ping<=80 ? 4 : ping<=150 ? 3 : ping<=250 ? 2 : 1
+}
+
 export function callPing(stats:RTCStatsReport) {
   let pairId:string|undefined
   const times=new Map<string,number>()
@@ -28,6 +33,10 @@ export function paneSize(pane:Pane,size:number,available:number) {
 export function roomLabel(hostname:string) {
   if (['localhost','127.0.0.1','[::1]'].includes(hostname)) return 'Локально'
   return hostname.endsWith('.ts.net') ? 'Tailscale' : 'По сети'
+}
+
+export function canJoinCall(voice:string[],self:string,busy:boolean) {
+  return !busy && !voice.includes(self) && !callAction(voice.length).disabled
 }
 
 export function callAction(voices:number) {

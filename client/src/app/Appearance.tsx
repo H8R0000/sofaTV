@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Check } from 'lucide-react'
+import { Check, Server } from 'lucide-react'
 import { avatars, isAvatar } from '../../../shared/avatars.ts'
 import { themes, themeFor } from './theme.ts'
 
@@ -18,10 +18,31 @@ export function Avatar({id,name,children}:{id?:number|null,name:string,children?
   </span>
 }
 
-export function Appearance({send}:{send:(message:object)=>void}) {
+export function Appearance({send,currentName}:{send:(message:object)=>void,currentName:string}) {
   const [theme,setTheme]=useState(()=>themeFor(localStorage.getItem('theme')))
   const [avatar,setAvatar]=useState(savedAvatar)
-  return <>
+  const [saved,setSaved]=useState(()=>localStorage.getItem('viewerName') ?? '')
+  const [draft,setDraft]=useState(saved)
+  const name=draft.trim()
+  return <section className="settings">
+    <h1>Профиль</h1>
+    <div className="identity">
+      <Avatar id={avatar} name={currentName}/>
+      <strong>{name || currentName}</strong>
+    </div>
+    <form className="editName" onSubmit={event=>{
+      event.preventDefault()
+      if (name===saved) return
+      localStorage.setItem('viewerName',name)
+      setSaved(name)
+      setDraft(name)
+      send({type:'name',name,avatar})
+    }}>
+      <label htmlFor="viewerName">Имя в комнате</label>
+      <input id="viewerName" name="name" placeholder={saved?'Имя':currentName} maxLength={24}
+        value={draft} onChange={event=>setDraft(event.target.value)}/>
+      <button className="primary" disabled={name===saved}>Сохранить</button>
+    </form>
     <h2>Аватар</h2>
     <div className="petChoices">
       {avatars.map((name,id)=><button key={id} title={name} aria-label={name} aria-pressed={id===avatar}
@@ -41,8 +62,10 @@ export function Appearance({send}:{send:(message:object)=>void}) {
         localStorage.setItem('theme',key)
         setTheme(key)
       }}>
-        <span data-theme={key}/>{title}
+        <span className="themeSample" data-theme={key} aria-hidden="true"/>
+        <span className="themeName">{title}{theme===key && <Check size={15}/>}</span>
       </button>)}
     </div>
-  </>
+    <small className="profileServer"><Server size={15}/>{location.host}</small>
+  </section>
 }

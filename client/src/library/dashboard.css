@@ -10,7 +10,7 @@
 .pickRow { width:100%; min-height:54px; text-align:left; border-top:1px solid var(--line); border-radius:3px}
 .pickRow small { margin-left:auto; font-size:13px; font-weight:400 }
 .pickRow svg { color:var(--accent) }
-.emptyLibrary { background:var(--fill); text-align:center; padding:32px; border:1px dashed #ffffff24; border-radius:3px}
+.emptyLibrary { background:var(--fill); text-align:center; padding:32px; border:1px dashed var(--line); border-radius:3px}
 .length svg { vertical-align:middle }
 .dashboard .tools { row-gap:12px }
 .jobs { margin:0 0 18px; border:1px solid var(--line); background:var(--fill); border-radius:3px; padding:4px 14px }
@@ -30,22 +30,50 @@
 .navigation { position:sticky; top:0; height:100dvh; display:flex; flex-direction:column; padding:24px 12px; background:var(--side); border-right:1px solid var(--line); overflow:auto }
 .navigation .brand { margin:0 0 0 6px; letter-spacing:-.055em; font-weight:600 }
 .navigation nav a { width:100%; padding:13px 15px; color:var(--muted); font-weight:500; gap:13px }
+.navigation nav a:hover { color:var(--text) }
+.navigation :is(nav a,.person,.profile):focus-visible { outline-offset:-2px }
 .navigation nav [aria-current] { color:var(--text); background:var(--active); box-shadow:inset 2px 0 var(--accent) }
-.profile { margin-top:12px; border-top:1px solid var(--line); padding-top:18px }
+.profile { margin-top:10px; padding:10px 8px; gap:11px }
+.profile small { margin-top:2px; font-size:12px; font-weight:400 }
 .profile svg { margin-left:auto }
-.shelf { width:100%; max-width:1510px; margin:auto; margin-top:0; padding:clamp(28px,5.5vw,86px) 4.8% }
+.shelf { width:100%; max-width:1510px; margin:0 auto; padding:clamp(24px,3vw,48px) 4.8% }
 .shelfHeading,.quick { display:flex; align-items:center; gap:10px }
-.shelfHeading { margin-bottom:26px; flex-wrap:wrap }
+.shelfHeading { margin-bottom:22px; flex-wrap:wrap; gap:6px }
 .shelfHeading h1 { margin-right:auto; font-size:28px }
-.shelfHeading button { padding:8px; font-weight:400 }
+.shelfHeading small { margin-right:12px }
+.shelfHeading>button,.shelfHeading>a { padding:9px; color:var(--muted); justify-content:center; min-height:38px }
+.shelfHeading>button:is(:hover,[aria-pressed=true],:has(+ :popover-open)),.shelfHeading>a:hover { color:var(--text); background:var(--line) }
+.shelfHeading .addMedia { padding-inline:13px; font-weight:500; gap:6px }
+.shelfHeading .addMedia:not(.primary) { background:var(--raise); color:var(--text); box-shadow:inset 0 0 0 1px var(--line) }
+.shelfHeading .addMedia:not(.primary):hover { background:var(--active); box-shadow:inset 0 0 0 1px var(--muted) }
+.shelfHeading .addMedia.primary { color:var(--ink); background:var(--accent) }
+.shelfHeading .addMedia.primary:hover { background:color-mix(in srgb,var(--accent) 90%,var(--text)) }
+.libraryMenu { position:fixed; inset:auto; margin:0; width:min(212px,calc(100vw - 16px)); max-height:calc(100dvh - 16px); padding:5px;
+  background:var(--fill); border:1px solid var(--line); color:var(--text); border-radius:5px; box-shadow:0 12px 40px #0004 }
+.libraryMenu :is(button,a) { width:100%; gap:11px; color:var(--text); background:none; padding:11px; font-weight:500 }
+.libraryMenu svg { color:var(--muted) }
+.libraryMenu :is(button:enabled,a):is(:hover,:focus-visible) { background:var(--active); color:var(--text) }
+.libraryMenu :is(button,a):hover svg { color:var(--accent) }
+.liveBanner { display:flex; align-items:center; flex-wrap:wrap; gap:18px; padding:clamp(18px,3vw,38px);
+  background:linear-gradient(110deg,var(--fill),var(--active)) }
+.liveBanner>div { flex:auto; overflow-wrap:anywhere }
+.liveBanner h2 { margin-top:8px }
+.liveBanner .eyebrow { color:var(--online) }
 .quick { flex-wrap:wrap }
-.quick>button:not(.primary),.copy button:not(.primary) { background:var(--raise); border:1px solid var(--line); color:var(--text); font-weight:500 }
-.quick>button:not(.primary):hover,.copy button:not(.primary):hover { background:var(--active) }
+.quick:has(.downloadStatus,small) { margin-bottom:16px }
+.copy button:not(.primary) { background:var(--raise); border:1px solid var(--line); color:var(--text); font-weight:500 }
+.copy button:not(.primary):hover { background:var(--active) }
 .shelf .library { margin-top:24px }
 .shelf h2 { font-size:21px }
-.shelf select { background:var(--base); border:none; font-size:13px }
+.collectionSort { position:relative; display:flex; align-items:center; color:var(--muted) }
+.collectionSort select { appearance:none; padding:0 34px 0 12px; height:36px; border:0; background:transparent; font-size:14px; font-weight:500; line-height:normal }
+.collectionSort svg { position:absolute; right:10px; pointer-events:none }
+.collectionSort option { background:var(--fill); color:var(--text) }
+.collectionSort:is(:hover,:focus-within) { color:var(--text) }
+.collectionSort:is(:hover,:focus-within) select { background:var(--line) }
 .shelf .tools { gap:4px; margin-bottom:12px }
-.shelf .tools button { padding:8px }
+.shelf .tools button { padding:9px }
+.shelf .tools button[aria-pressed=true] { color:var(--text); background:var(--active) }
 .shelf .thumb { border:0 }
 .shelf .movie:hover .thumb { outline:1px solid var(--accent) }
 @media(max-width:890px) {
@@ -57,40 +85,46 @@
   .shelfHeading { margin-bottom:14px; gap:0 }
   .shelfHeading h1 { font-size:21px }
   .quick { gap:6px }
-  .quick>button { padding:10px 8px; font-size:13px; gap:5px }
 }
-@media(max-width:520px) {
-  .quick>button svg { display:none }
-  .quick>button { flex:auto; justify-content:center }
-  .shelfHeading button { padding:6px; font-size:13px }
+@media(max-width:640px) {
+  .shelfHeading>button,.shelfHeading .addMedia { padding:8px; font-size:13px }
   .shelfHeading small { order:1; width:100%; margin-top:6px }
   .history button { padding:12px 0; gap:6px; font-size:13px }
   .thumb .length { font-size:10px; padding:3px; right:3px }
 }
+@media(max-width:460px) {
+  .shelfHeading .addMedia:not(.primary) span { display:none }
+  .shelfHeading .addMedia { margin-left:3px }
+  .shelfHeading h1 { font-size:19px }
+}
 .navHead { display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; min-height:44px }
 .navHead button { color:var(--muted); padding:9px }
-.navigation nav a:last-child { margin-top:14px; border-top:1px solid var(--line) }
-.navigation nav small { margin-left:auto; color:var(--online) }
+.navigation nav a:last-child { margin-top:27px; position:relative }
+.navigation nav a:last-child::before { content:''; position:absolute; inset:-14px 5px auto; height:1px; background:color-mix(in srgb,var(--text) 23%,transparent) }
+.navigation nav small { margin-left:auto; font-size:12px; line-height:20px; padding:0 7px; border-radius:10px; background:color-mix(in srgb,var(--online) 12%,transparent); color:var(--online) }
+.navigation nav a .sharing { color:var(--online) }
 .navScroll { display:flex; flex-direction:column; flex:1; min-height:110px; overflow:auto; scrollbar-width:thin }
 .navScroll>* { flex:none }
-.navVoice { margin:0 0 12px 38px }
-.navVoice .person { padding-right:12px }
+.navVoice { margin:4px 0 12px 23px; padding-left:7px; border-left:1px solid color-mix(in srgb,var(--text) 16%,transparent) }
+.navVoice .person { padding-right:12px; color:var(--muted) }
+.navVoice .person:enabled:hover { color:var(--text) }
 .navVoice .camera { max-height:136px }
 .dashboard:has(>.compact) { grid-template-columns:60px minmax(0,1fr) }
 .navigation.compact { padding:20px 6px }
 .compact :is(.brand,nav span,nav small,.profile .title,.profile svg,.voice button span) { display:none }
-.compact .navVoice { margin:4px 0 }
+.compact .navVoice { margin:4px 0; padding:0; border:0 }
 .compact .navVoice .person { justify-content:center; padding:6px 0 }
 .compact .navVoice :is(.personName,.person svg,.camera) { display:none }
 .compact .profile { padding-inline:0 }
 .compact :is(.navHead,nav a,.profile) { justify-content:center; padding-inline:0 }
 .compact .voice { padding:5px 0 }
 .compact .callBar { flex-direction:column }
-.compact .callSignal { padding:3px 0; margin:0; font-size:11px; text-align:center }
+.compact .callSignal { flex-direction:column; gap:3px; padding:5px 0; font-size:10px; text-align:center }
+.compact .callBar button { flex:none; width:calc(100% - 8px) }
 .compact .voice button { margin:auto }
 .compact .voice small { overflow-wrap:anywhere }
 .workspace { min-width:0 }
-.workspace>.settings,.workspace>p { padding:0 5% }
+.workspace>p { padding:0 5% }
 .workspace .bar h1 { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-right:auto }
 @media(max-width:890px) {
   .dashboard:has(>.compact) { grid-template-columns:52px minmax(0,1fr) }

@@ -30,14 +30,13 @@
              radial-gradient(ellipse 62% 600px at 0% 40%,color-mix(in srgb,var(--air) 45%,transparent),transparent)
 }
 :root:not([data-theme=classic]) .hero {
-  margin:30px 0; padding:0; gap:0; grid-template-columns:49% 1fr;
+  margin:0 0 24px; padding:0; gap:0;
   background:linear-gradient(105deg,var(--air),var(--wash)); border:0
 }
-:root:not([data-theme=classic]) .hero .thumb { min-height:100% }
-:root:not([data-theme=classic]) .hero .copy { padding:clamp(14px,3vw,42px); min-width:0 }
+:root:not([data-theme=classic]) .hero .thumb { align-self:stretch }
+:root:not([data-theme=classic]) .hero .copy { padding:clamp(16px,2vw,26px) }
 :root:not([data-theme=classic]) .navigation nav [aria-current] svg { color:var(--accent) }
-.quick button:not(.primary) svg,.copy button:not(.primary) svg,.copy .eyebrow,.roomPanel h2 svg { color:var(--cool) }
-.quick button.upload svg { color:var(--third) }
+.copy button:not(.primary) svg,.copy .eyebrow,.roomPanel h2 svg { color:var(--cool) }
 .brand::before { content:''; width:44px; height:44px; margin-right:8px; background:var(--accent); mask:url(/owl44.svg) center/contain no-repeat }
 .avatar.pet { background-image:url(/avatars.png); background-size:400% 200% }
 .person .avatar { width:27px; height:27px }
@@ -45,20 +44,39 @@
 .chatLog p { display:flex; gap:9px; align-items:flex-start }
 .chatLog strong { color:var(--cool) }
 .chatLog p>span:last-child { min-width:0 }
-.settings h2 { margin:28px 0 16px; font-size:19px }
-.petChoices { display:grid; grid-template-columns:repeat(8,1fr); gap:12px }
+.settings { width:min(660px,90%); margin:clamp(20px,4vw,56px) auto; container-type:inline-size }
+.settings h1 { font-size:28px; margin-bottom:20px }
+.identity { display:flex; align-items:center; gap:20px; padding:24px; border-radius:5px;
+  background:radial-gradient(ellipse at top right,color-mix(in srgb,var(--accent) 15%,transparent),transparent 75%),var(--fill) }
+.identity .avatar { width:76px; height:76px; box-shadow:0 0 0 3px var(--fill),0 0 0 5px var(--accent) }
+.identity strong { font-size:clamp(20px,4cqw,26px); letter-spacing:-.03em; overflow-wrap:anywhere }
+.editName { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; margin-top:22px }
+.editName label { grid-column:1/-1; font-size:14px; font-weight:500; color:var(--muted) }
+.editName input { min-width:0; border:1px solid var(--line); background:var(--fill); padding:10px 12px; border-radius:3px }
+.settings h2 { margin:26px 0 16px; font-size:18px }
+.petChoices { display:grid; grid-template-columns:repeat(8,minmax(0,56px)); justify-content:space-between; gap:14px; padding:4px }
 .petChoices button { position:relative; border-radius:50%; padding:0; aspect-ratio:1 }
 .petChoices .avatar { width:100%; height:100% }
 .petChoices button:is(:hover,[aria-pressed=true]) .avatar { outline:2px solid var(--accent); outline-offset:3px }
 .petChoices svg { position:absolute; bottom:-2px; right:-2px; padding:3px; width:21px; height:21px;
   border-radius:50%; background:var(--accent); color:var(--ink); stroke-width:3; border:2px solid var(--base) }
-.themeChoices { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:30px }
-.themeChoices button { background:var(--fill); border:1px solid var(--line); padding:10px }
-.themeChoices button:hover { border-color:var(--cool) }
-.themeChoices button[aria-pressed=true] { border-color:var(--accent); background:var(--active) }
-.themeChoices span { width:17px; height:17px; border-radius:50%; background:linear-gradient(125deg,var(--accent) 50%,var(--cool) 50%) }
-.themeChoices [data-theme=classic] { --cool:#454543 }
-@media(max-width:680px) {
-  .petChoices { grid-template-columns:repeat(4,1fr); max-width:320px; gap:16px }
-  .settings .linkForm { flex-wrap:wrap }
+.themeChoices { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px }
+.themeChoices button { display:grid; gap:0; background:var(--fill); border:1px solid var(--line); padding:0; overflow:hidden; font-weight:500 }
+.themeChoices button:hover { border-color:var(--muted) }
+.themeChoices button[aria-pressed=true] { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) }
+.themeName { display:flex; justify-content:space-between; align-items:center; padding:9px 8px; font-size:13px }
+.themeName svg { color:var(--accent) }
+.themeSample { height:64px; position:relative; background:linear-gradient(to right,var(--side) 22%,var(--base) 22%) }
+.themeSample::before { content:''; position:absolute; inset:12% 7% 38% 29%; background:linear-gradient(115deg,var(--raise),var(--active)); border-radius:2px }
+.themeSample::after { content:''; position:absolute; inset:72% 45% 13% 29%; border-radius:2px; background:var(--accent) }
+.profileServer { font-size:13px; overflow-wrap:anywhere; margin-top:26px; border-top:1px solid var(--line); padding-top:16px }
+@container (max-width:580px) {
+  .petChoices { grid-template-columns:repeat(4,minmax(0,56px)); max-width:340px; gap:18px }
+  .themeChoices { grid-template-columns:repeat(auto-fit,minmax(min(114px,100%),1fr)) }
+  .identity { padding:18px; gap:16px }
+  .identity .avatar { width:56px; height:56px }
+}
+@container (max-width:340px) {
+  .editName { grid-template-columns:1fr }
+  .editName button { width:100%; justify-content:center }
 }

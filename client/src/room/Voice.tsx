@@ -1,10 +1,14 @@
 import { createPortal } from 'react-dom'
 import { Avatar } from '../app/Appearance'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
+import { MonitorUp, MonitorOff } from 'lucide-react'
+import { ScreenPlayer } from './ScreenPlayer'
+import { useScreen } from './useScreen'
+import { screenChannels, type ScreenChannels } from './screen.ts'
 import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff, Volume2 } from 'lucide-react'
 import { cameraLink } from './camera.ts'
 import type { Snapshot } from '../../../shared/playback.ts'
-import { callAction, callPing } from './room.ts'
+import { callAction, callPing, signalBars, canJoinCall } from './room.ts'
 
 export type Signal = {type:'signal',from:string,data:RTCSessionDescriptionInit}
 
@@ -36,7 +40,9 @@ function useSpeaking(stream:MediaStream|null,context:AudioContext|null) {
   return speaking
 }
 
-export function Voice({room,signal,send,roster,people}:{
+export function Voice({room,signal,send,roster,people,stage,joinButton}:{
+  joinButton:Ref<HTMLButtonElement>
+  stage:HTMLElement|null
   room:Snapshot,signal:Signal|null,send:(m:object)=>void,roster:HTMLElement|null,people:HTMLElement|null
 }) {
   const [mic,setMic]=useState<MediaStream|null>(null)
@@ -57,6 +63,13 @@ export function Voice({room,signal,send,roster,people}:{
   const [requesting,setRequesting]=useState(false)
   const alive=useRef(true)
   const joined=room.voice.includes(room.self)
+  const [channels,setChannels]=useState<ScreenChannels|null>(null)
+  const local=room.presenter===room.self
+  const screen=useScreen(joined && !!mic,local,!!room.presenter,channels,send,setError)
+  const incoming=useMemo(()=>channels ? new MediaStream([
+    channels.video.receiver.track,channels.audio.receiver.track
+  ]) : null,[channels])
+  const screenLabel=local?'Завершить показ':room.presenter?'Экран уже показывают':'Показать экран'
   const wasJoined=useRef(false)
   const other=joined ? room.voice.find(id=>id!==room.self) : undefined
   const caller=room.voice[0]===room.self
@@ -71,6 +84,7 @@ export function Voice({room,signal,send,roster,people}:{
   },[mic])
 
   function leave(reason='') {
+    screen.stop()
     send({type:'voice',enabled:false})
     setMic(null)
     setError(reason)
@@ -138,20 +152,27 @@ export function Voice({room,signal,send,roster,people}:{
     const timeout=setTimeout(fail,20000)
     pc.onconnectionstatechange=()=>{
       setConnected(pc.connectionState==='connected')
-      if(pc.connectionState==='connected') clearTimeout(timeout)
+      if(pc.connectionState==='connected') {
+        clearTimeout(timeout)
+        setChannels(screenChannels(pc.getTransceivers()))
+      }
       if(pc.connectionState==='failed') fail()
     }
     pc.ontrack=e=>{
-      if(e.track.kind==='audio') setRemote(new MediaStream([e.track]))
+      if(e.transceiver.sender===voiceSender) setRemote(new MediaStream([e.track]))
     }
     // Send a single description including all gathered candidates.
     pc.onicecandidate=e=>{
       if (!e.candidate && peer.current===pc)
         send({type:'signal',target:other,data:pc.localDescription})
     }
-    pc.addTrack(mic.getAudioTracks()[0],mic)
+    const voiceSender=pc.addTrack(mic.getAudioTracks()[0],mic)
     const video=link.current=cameraLink(pc,caller,setPartnerCamera)
-    if (caller) void pc.setLocalDescription().catch(fail)
+    if (caller) {
+      pc.addTransceiver('video')
+      pc.addTransceiver('audio')
+      void pc.setLocalDescription().catch(fail)
+    }
     return ()=>{
       clearTimeout(timeout)
       peer.current=null
@@ -165,6 +186,7 @@ export function Voice({room,signal,send,roster,people}:{
       setPartnerCamera(null)
       setConnected(false)
       setRemote(null)
+      setChannels(null)
     }
   },[mic,other,caller])
 
@@ -174,6 +196,11 @@ export function Voice({room,signal,send,roster,people}:{
     void pc.setRemoteDescription(signal.data).then(()=>{
       if (!caller && peer.current===pc) {
         link.current?.prepareAnswer()
+        const display=screenChannels(pc.getTransceivers())
+        if (display) {
+          display.video.direction='sendrecv'
+          display.audio.direction='sendrecv'
+        }
         return pc.setLocalDescription()
       }
     }).catch(()=>{if(peer.current===pc) leave('Ошибка звонка')})
@@ -243,28 +270,42 @@ export function Voice({room,signal,send,roster,people}:{
   </>
   const micLabel=muted?'Включить микрофон':'Выключить микрофон'
   const cameraLabel=!connected?'Камера доступна в звонке':camera?'Выключить камеру':'Включить камеру'
-  const status=connected?'На связи':other?'Соединение':'В звонке один участник'
+  const bars=signalBars(connected?ping:null)
+  const status=bars?'Пинг до собеседника · '+ping+' мс':connected?'На связи':other?'Соединение':'В звонке один участник'
   return <>
     <audio ref={audio}/>
+    {stage && room.presenter && createPortal(<ScreenPlayer key={room.presenter}
+      name={room.names[room.members.indexOf(room.presenter)]} local={local} joined={joined}
+      stream={local?screen.capture:joined?incoming:null} stop={screen.stop}/>,stage)}
     {roster && createPortal(members('menu'),roster)}
     {people && createPortal(members('room'),people)}
     <div className="voice">
       <div className="callBar">
-        {mic ? <span className="callSignal" role="status" aria-label={status} title={connected && ping!==null?'Пинг до собеседника':status}>
-          {connected && ping!==null && <>{ping} мс</>}
-        </span> : <button className="joinCall" title={action.label}
-          aria-label={action.label} disabled={busy || action.disabled} onClick={join}>
+        {mic ? <span className="callSignal" role="img" aria-label={status} title={status}>
+          {!!bars && <>
+            <span className="signalBars" aria-hidden="true">
+              {[1,2,3,4].map(n=><span key={n} className={n<=bars?'lit':''}/>)}
+            </span>
+            {ping} мс
+          </>}
+        </span> : <button ref={joinButton} className="joinCall" title={action.label}
+          aria-label={action.label} disabled={!canJoinCall(room.voice,room.self,busy)} onClick={join}>
           <Phone size={16}/><span>{busy?'Подключение…':action.label}</span>
         </button>}
-        <button title={micLabel} aria-label={micLabel} disabled={busy} onClick={()=>{
+        <button title={micLabel} aria-label={micLabel} aria-pressed={!muted} disabled={busy} onClick={()=>{
           if(mic) mic.getAudioTracks()[0].enabled=muted
           setMuted(!muted)
         }}>
           {muted?<MicOff size={18} color="var(--danger)"/>:<Mic size={18}/>}
         </button>
         {mic && <>
-          <button title={cameraLabel} aria-label={cameraLabel} disabled={!connected || requesting}
+          <button title={cameraLabel} aria-label={cameraLabel} aria-pressed={!!camera} disabled={!connected || requesting}
             onClick={toggleCamera}>{camera?<Video size={18} color="var(--online)"/>:<VideoOff size={18}/>}</button>
+          {joined && room.presenter!==undefined &&
+            <button className="share" title={screenLabel} aria-label={screenLabel} aria-pressed={local}
+              disabled={screen.busy || (!!room.presenter && !local)} onClick={local?screen.stop:screen.start}>
+              {local?<MonitorOff size={18}/>:<MonitorUp size={18}/>}
+            </button>}
           <button className="hangUp" title="Выйти из звонка" aria-label="Выйти из звонка" onClick={()=>leave()}>
             <PhoneOff size={18}/>
           </button>

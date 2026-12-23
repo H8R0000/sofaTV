@@ -402,6 +402,72 @@ test('voice is opt-in for two peers and signaling stays between them',{timeout:4
   assert.deepEqual((await change(c,true)).voice,[b.snapshot.self,c.snapshot.self])
 })
 
+test('competing screen requests in an empty room leave one host until explicit stop',{timeout:3000},async t=>{
+  const {connect}=await setup(t)
+  const a=await connect()
+  const b=await connect()
+  for (const client of [a,b]) {
+    const reply=client.next()
+    client.send({type:'voice',enabled:true})
+    await reply
+  }
+  const first=a.next()
+  a.send({type:'screen',enabled:true})
+  b.send({type:'screen',enabled:true})
+  const winner=(await first).presenter
+  assert.ok(winner===a.snapshot.self || winner===b.snapshot.self)
+  const [host,viewer]=winner===a.snapshot.self?[a,b]:[b,a]
+  const observer=await connect()
+  assert.equal(observer.snapshot.presenter,winner)
+  assert.equal(observer.snapshot.current,null)
+  const left=observer.next()
+  viewer.send({type:'voice',enabled:false})
+  assert.equal((await left).presenter,winner)
+  const ended=observer.next()
+  host.send({type:'screen',enabled:false})
+  assert.equal((await ended).presenter,null)
+})
+
+test('screen belongs to one caller, freezes playback and ends on disconnect',{timeout:3000},async t=>{
+  const {connect,app}=await setup(t)
+  const a=await connect()
+  const id=a.snapshot.movies[0].id
+  async function change(client:typeof a,input:object) {
+    const reply=client.next()
+    client.send(input)
+    return reply
+  }
+  const start={type:'screen',enabled:true}
+  const join={type:'voice',enabled:true}
+  assert.equal((await change(a,start)).presenter,null)
+  await change(a,join)
+  await change(a,{type:'select',id})
+  await change(a,{type:'seek',id,position:42})
+  assert.ok((await change(a,{type:'prepare',id})).preparing)
+  const showing=await change(a,start)
+  assert.equal(showing.presenter,a.snapshot.self)
+  assert.equal(showing.preparing,null)
+  const b=await connect()
+  assert.equal(b.snapshot.presenter,a.snapshot.self)
+  await change(b,join)
+  assert.equal((await change(b,start)).presenter,a.snapshot.self)
+  b.send({type:'select',id:null})
+  b.send({type:'seek',id,position:1})
+  b.send({type:'play',id})
+  const still=await change(b,{type:'screen',enabled:false})
+  assert.equal(still.presenter,a.snapshot.self)
+  assert.equal(still.current,id)
+  assert.equal(still.state.position,42)
+  assert.equal(still.state.playing,false)
+  const ended=b.next()
+  const [host]=app.websocketServer.clients
+  host.terminate()
+  assert.equal((await ended).presenter,null)
+  await change(b,{type:'play',id})
+  assert.equal((await change(b,start)).state.playing,false)
+  assert.equal((await change(b,{type:'voice',enabled:false})).presenter,null)
+})
+
 test('one person can join, stay after a disconnect and leave independently',{timeout:3000},async t=>{
   const {connect,app}=await setup(t)
   const a=await connect()

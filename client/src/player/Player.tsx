@@ -5,6 +5,7 @@ import { Timeline } from './Timeline'
 import { useVideoSource } from './useVideoSource'
 import { Pause, Play, Volume2, VolumeX, RotateCcw, RotateCw, Download, FolderOpen } from 'lucide-react'
 import { FullscreenButton } from './FullscreenButton'
+import { videoClicks } from './fullscreen.ts'
 import { positionAt, type Playback, type Command, type Movie, type BufferCommand, type SubtitleCode } from '../../../shared/playback.ts'
 import { syncPlayer, htmlPlayer, adjustMp4Rate, adjustVolume, matchesCopy, type VideoPlayer } from './playbackControl.ts'
 
@@ -24,7 +25,7 @@ function time(value: number) {
 
 type Controls = {preparing:string|null,state: Playback, send: (cmd: Command | BufferCommand) => void, volumeRef: {current: number}}
 
-export function Player({movie,...controls}:Controls & {movie:Movie}) {
+export function Player({movie,children,...controls}:Controls & {movie:Movie,children:ReactNode}) {
   const remote='/video/'+movie.id
   const [copy,setCopy]=useState('')
   const [subtitle,setSubtitle]=useState<SubtitleCode|''>('')
@@ -62,6 +63,7 @@ export function Player({movie,...controls}:Controls & {movie:Movie}) {
           e.target.value=''
         }}/>
       </>}
+      {children}
   </Screen>
 }
 
@@ -70,6 +72,8 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle,c
   src:string,movie:Movie,subtitle:SubtitleCode|'',setSubtitle:(code:SubtitleCode|'')=>void
 }) {
   const video = useRef<HTMLVideoElement>(null)
+  const [clicks]=useState(videoClicks)
+  useEffect(()=>clicks.cancel,[clicks,state.revision,preparing])
   const adapter = useRef<VideoPlayer | null>(null)
   const [drag,setDrag] = useState<number|null>(null)
   const [volume, setVolume] = useState(volumeRef.current)
@@ -142,7 +146,8 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle,c
       onWaiting={e=>{e.currentTarget.playbackRate=1;setWaiting(!e.currentTarget.paused)}}
       onPlaying={()=>setWaiting(false)} onPause={()=>setWaiting(false)}
       onEnded={() => { if (state.playing) send({type:'pause'}) }}
-      onClick={() => duration && toggle()}>
+      onClick={() => duration && clicks.single(toggle)}
+      onDoubleClick={event=>void clicks.double(event.currentTarget).catch(()=>{})}>
       {subtitle && <track key={subtitle} kind="subtitles" label={subtitleName(subtitle)}
         srcLang={subtitle.split('.')[0]} src={'/video/'+movie.id+'/subtitles/'+subtitle}
         ref={el=>{if (el) el.track.mode='showing'}}

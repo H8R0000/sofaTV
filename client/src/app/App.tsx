@@ -24,9 +24,9 @@ export function App() {
   const [tab,setTab]=useState(page)
   const watching=tab==='room'
   const [people,setPeople]=useState<HTMLDivElement|null>(null)
+  const [stage,setStage]=useState<HTMLElement|null>(null)
   const [linking,setLinking]=useState(false)
   const [revision,setRevision]=useState(0)
-  const [previews, setPreviews] = useState(() => localStorage.getItem('previews') !== 'off')
   useEffect(() => {
     const navigate = () => { setTab(page()); setLinking(false); setError(''); window.scrollTo(0,0) }
     window.addEventListener('hashchange', navigate)
@@ -53,14 +53,16 @@ export function App() {
   }
 
   const selected = room?.movies.find(movie => movie.id === room.current)
+  const closeMovie=<button onClick={()=>select(null)} title="Завершить просмотр для всех"><X size={18}/>Закрыть фильм</button>
   useEffect(()=>{
-    if ((!selected || !watching) && document.fullscreenElement?.matches('.roomLayout')) {
+    if (((!selected && !room?.presenter) || !watching) && document.fullscreenElement?.matches('.roomLayout')) {
       void document.exitFullscreen().catch(()=>{})
     }
-  },[selected,watching])
+  },[selected,watching,room?.presenter])
   function select(id:string|null,resume=false,url?:string) {
     if (!room) return
     if (id!==room.current) {
+      if (room.presenter) return setError('Сначала завершите показ экрана')
       if (id && room.current && !window.confirm('Заменить фильм для всех?')) return
       send({type:url?'open':'select',id,resume,url,expected:room.current})
     }
@@ -89,29 +91,13 @@ export function App() {
       upload(e.target.files?.[0])
       e.target.value = ''
     }}/>
-    <Navigation room={room} tab={tab} people={people} send={send} signal={signal}/>
+    <Navigation room={room} tab={tab} people={people} stage={stage} send={send} signal={signal}/>
     <div className="workspace">
     {error && !linking && <p role="alert">{error}</p>}
-    {tab==='settings' ? <section className="settings">
-      <h1>Настройки</h1>
-      <form className="linkForm" onSubmit={event=>{
-        event.preventDefault()
-        const name=String(new FormData(event.currentTarget).get('name') ?? '').trim()
-        localStorage.setItem('viewerName',name)
-        send({type:'name',name})
-      }}>
-        <input aria-label="Имя" name="name" placeholder="Имя" maxLength={24} defaultValue={localStorage.getItem('viewerName') ?? ''}/>
-        <button className="primary">Сохранить</button>
-      </form>
-      <Appearance send={send}/>
-      <p>Сервер · {location.host}</p>
-      <label><input type="checkbox" checked={previews} onChange={e => {
-        setPreviews(e.target.checked)
-        localStorage.setItem('previews', e.target.checked ? 'on' : 'off')
-      }}/> Показывать кадры из фильмов в медиатеке</label>
-    </section> : !watching ? <>
-        <Dashboard room={room} tab={tab} revision={revision} previews={previews} upload={addButton}
-          select={select}
+    {tab==='settings' ? <Appearance send={send} currentName={room.names[room.members.indexOf(room.self)]}/>
+      : !watching ? <>
+        <Dashboard room={room} tab={tab} revision={revision} upload={addButton}
+          select={select} progress={progress}
           link={()=>{setError('');setLinking(true)}}
           refresh={()=>{send({type:'refresh'});setRevision(n=>n+1)}}/>
         {linking && <Dialog title="Открыть ссылку RUTUBE" close={()=>{setLinking(false);setError('')}}>
@@ -122,17 +108,12 @@ export function App() {
       : <div className="roomLayout">
         <RoomPanel room={room} send={send} people={setPeople}/>
         <Splitter pane="sidebar"/>
-        <section className="stage">
+        {room.presenter ? <section key="live" className="stage" ref={setStage}/> : <section className="stage">
         {!selected && linkForm}
         {!selected ? <>
-          <Home room={room} select={select} addButton={addButton} previews={previews}
+          <Home room={room} select={select} addButton={addButton}
             refresh={()=>send({type:'refresh'})}/>
-        </> : <>
-      <div className="bar">
-        <h1>{selected.title}</h1>
-        <button onClick={() => select(null)} title="Завершить просмотр для всех"><X size={18}/>Закрыть фильм</button>
-      </div>
-      {selected.rutube ? <>
+        </> : selected.rutube ?
         <RutubePlayer key={selected.id} videoId={selected.rutube} state={room.state}
           send={cmd => send({...cmd,id:selected.id})}>
           <button disabled={selected.saved} onClick={() => {
@@ -140,11 +121,11 @@ export function App() {
             send({type:'save',id:selected.id})
           }}><Bookmark size={18}/>{selected.saved ? 'В медиатеке' : 'Сохранить в медиатеку'}</button>
           <a target="_blank" rel="noopener" href={origin + '/video/' + selected.rutube + '/'}>Открыть на RUTUBE ↗</a>
+          {closeMovie}
         </RutubePlayer>
-      </> : <Player key={selected.id} movie={selected} volumeRef={volume} state={room.state} preparing={room.preparing}
-        send={cmd => send({...cmd,id:selected.id})}/>}
-        </>}
-        </section>
+        : <Player key={selected.id} movie={selected} volumeRef={volume} state={room.state} preparing={room.preparing}
+          send={cmd => send({...cmd,id:selected.id})}>{closeMovie}</Player>}
+        </section>}
       </div>}
     </div>
   </main>

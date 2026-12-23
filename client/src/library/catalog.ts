@@ -1,6 +1,11 @@
 import type { Movie } from '../../../shared/playback.ts'
 import { GiB } from '../../../shared/storage.ts'
 
+export function featuredMovie(recent:Movie[],active:Movie|undefined) {
+  return active ?? recent.find(m=>!m.pending && (m.progress?.position ?? 0)>0)
+    ?? recent.find(m=>!m.pending && (!m.rutube || m.saved))
+}
+
 export function removalSummary(count:number,bytes:number) {
   const large=bytes>=GiB
   const size=(bytes/(large?GiB:GiB/1024)).toLocaleString('ru',{maximumFractionDigits:large?1:0})

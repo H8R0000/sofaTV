@@ -31,7 +31,7 @@ header>.brand { margin-right:auto }
 .roomPanel h2 { font-size:17px; margin-bottom:14px }
 .roomPanel h2 svg,.chatLog strong { color:var(--accent) }
 .roomPanel h2 span { margin-left:auto }
-.person { flex:1; min-width:0; padding:6px 9px; gap:10px; text-align:left; font-size:14px; font-weight:500; color:var(--text); border-radius:6px }
+.person { flex:1; min-width:0; padding:8px 9px; gap:10px; text-align:left; font-size:14px; font-weight:500; color:var(--text) }
 .person svg { color:var(--muted) }
 .person:disabled { opacity:1; background:transparent }
 .personName { margin-right:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
@@ -47,7 +47,7 @@ header>.brand { margin-right:auto }
   --width:min(236px,calc(100vw - 20px));
   position:fixed; inset:auto; margin:0; width:var(--width); padding:14px 16px;
   left:clamp(10px,calc(var(--row-right) - var(--width)),calc(100vw - var(--width) - 10px));
-  color:var(--text); background:var(--raise); border:1px solid #ffffff1f; border-radius:10px;
+  color:var(--text); background:var(--raise); border:1px solid var(--line); border-radius:5px;
   box-shadow:0 10px 32px #0008; font:500 14px Plex,Arial,sans-serif;
 }
 .audioOptions label span { display:flex; justify-content:space-between; align-items:center }
@@ -74,14 +74,25 @@ header>.brand { margin-right:auto }
   .camera { max-height:250px; object-fit:contain }
   .currentRoom { order:4; width:100% }
 }
-.voice { flex:none; padding:6px; border-radius:8px; background:var(--fill) }
-.callBar { display:flex; align-items:center; gap:5px }
-.callSignal { padding-left:9px; margin-right:auto; color:var(--online); font-size:13px; font-weight:500; font-variant-numeric:tabular-nums }
-.callSignal:empty { padding:0 }
-.voice button { justify-content:center; padding:0; min-height:36px; min-width:36px; border-radius:6px; font-size:13px }
+.voice { flex:none; padding:5px; border-radius:5px; background:var(--fill); box-shadow:inset 0 0 0 1px var(--line) }
+.callBar { display:flex; align-items:center; justify-content:space-between; gap:3px }
+.callSignal { display:flex; align-items:center; gap:5px; padding-left:4px; color:var(--online); font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap }
+.callSignal:empty { display:none }
+.signalBars { display:flex; align-items:end; gap:2px; height:15px }
+.signalBars span { width:3px; background:currentColor; opacity:.2; border-radius:1px }
+.signalBars .lit { opacity:1 }
+.signalBars span:nth-child(1) { height:4px }
+.signalBars span:nth-child(2) { height:8px }
+.signalBars span:nth-child(3) { height:11px }
+.signalBars span:nth-child(4) { height:15px }
+.voice button { justify-content:center; padding:0; min-height:36px; min-width:32px; font-size:13px }
+.callBar button { flex:1 }
+.callBar .joinCall { flex:4 }
 .voice button:enabled:hover { background:var(--line) }
-.voice .joinCall { flex:1; gap:7px; color:var(--online); background:#49d69718 }
+.voice .joinCall { gap:7px; color:var(--online); background:color-mix(in srgb,var(--online) 12%,transparent) }
 .voice .joinCall:disabled { background:none; color:var(--muted); opacity:1 }
 .voice .hangUp { color:var(--danger); background:#ff567323 }
 .voice .hangUp:hover { color:white; background:#bb384e }
+.voice .share[aria-pressed=true] { color:var(--online); background:color-mix(in srgb,var(--online) 16%,transparent) }
+.voice .share[aria-pressed=true]:hover { background:color-mix(in srgb,var(--online) 26%,transparent) }
 .voice small { margin:6px; color:var(--danger) }

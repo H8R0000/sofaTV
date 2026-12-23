@@ -8,6 +8,7 @@ A self-hosted video room with synchronized playback, text chat, and video calls 
 - Play a local MP4 copy in sync when streaming is slow.
 - Check buffered playback time and choose WebVTT subtitles.
 - Switch audio tracks and buffer while paused on [prepared HLS streams](docs/GUIDE.md#подготовка-потока).
+- Share a screen or browser tab in a call, with audio when available.
 - Keep cameras and chat visible in full screen.
 - Stay in a call while browsing the library. Choose a theme and profile avatar.
 - Review the estimated space savings before deleting movies, episodes, seasons, or entire series.
@@ -17,7 +18,7 @@ A self-hosted video room with synchronized playback, text chat, and video calls 
 Requires Git and Node.js 24+. MKV processing requires FFmpeg and ffprobe and removes the server-side MKV after verification. On Windows PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
-git clone --branch v0.7.0 https://github.com/H8R0000/sofaTV.git
+git clone --branch v0.8.0 https://github.com/H8R0000/sofaTV.git
 cd sofaTV
 npm ci
 npm run build

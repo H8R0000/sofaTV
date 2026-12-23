@@ -15,6 +15,11 @@ export class Room {
     this.pending=null
   }
   voice=new Set<string>()
+  presenter:string|null=null
+  leaveCall(self:string) {
+    this.voice.delete(self)
+    if (this.presenter===self) this.presenter=null
+  }
   chat:Snapshot['chat']=[]
   constructor(id:string,name:string) {
     this.id=id

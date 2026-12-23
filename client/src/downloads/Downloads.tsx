@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowDownToLine, Pause, Play, Trash2 } from 'lucide-react'
 import { estimate, type Download, type DownloadState } from '../../../shared/downloads.ts'
 import { canFit, GiB } from '../../../shared/storage.ts'
@@ -32,7 +33,7 @@ function Selection({job,free,busy,start}:{job:Download,free:number,busy:boolean,
   </>
 }
 
-export function Downloads({page}:{page:boolean}) {
+export function Downloads({page,menu}:{page:boolean,menu:HTMLDivElement|null}) {
   const [state,set]=useState<DownloadState>()
   const [open,show]=useState(false)
   const [error,warn]=useState('')
@@ -53,7 +54,13 @@ export function Downloads({page}:{page:boolean}) {
     const timer=setInterval(read,3000)
     return ()=>{seq.current++;clearInterval(timer)}
   },[busy,state?.enabled])
-  if (!state?.enabled) return page ? <p>{error || (state ? 'qBittorrent не подключён' : 'Подключение…')}</p> : null
+  if (!state?.enabled) {
+    const reason=state?'qBittorrent не подключён':error || 'Подключение…'
+    const disabled=<span className="torrentUnavailable" title={reason}>
+      <button disabled aria-description={reason}><ArrowDownToLine size={17}/>Скачать торрент</button>
+    </span>
+    return page ? <>{disabled}<p>{reason}</p></> : menu && createPortal(disabled,menu)
+  }
   const {job,demo}=state
   async function send(action:string,params:object={}) {
     lock(true)
@@ -68,8 +75,13 @@ export function Downloads({page}:{page:boolean}) {
     } catch {warn('Сервер недоступен')} finally {lock(false)}
   }
   const status=job && labels[job.phase]
+  const trigger=<button className={page?'primary':undefined} onClick={()=>{
+    if (!page) menu?.hidePopover()
+    warn('')
+    show(true)
+  }}><ArrowDownToLine size={17}/>{demo?'Торрент · Демо':'Скачать торрент'}</button>
   return <section className="downloads">
-    <button className="primary" onClick={()=>{warn('');show(true)}}><ArrowDownToLine size={18}/>{demo?'Торрент · Демо':'Скачать торрент'}</button>
+    {page?trigger:menu && createPortal(trigger,menu)}
     {page && !job && <p>Нет активных загрузок</p>}
     {job && <button className="downloadStatus" onClick={()=>show(true)}>
       <span className="title">{job.title}</span>

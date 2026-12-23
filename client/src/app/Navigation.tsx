@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Download, History, Library, PanelLeftClose, PanelLeftOpen, Pencil, Volume2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Download, Library, MonitorUp, PanelLeftClose, PanelLeftOpen, Pencil, Volume2 } from 'lucide-react'
 import type { Snapshot } from '../../../shared/playback.ts'
 import { Voice, type Signal } from '../room/Voice'
 import { roomLabel } from '../room/room.ts'
@@ -8,18 +8,18 @@ import { Avatar } from './Appearance'
 const links=[
   {id:'library',title:'Медиатека',icon:Library,path:''},
   {id:'downloads',title:'Загрузки',icon:Download,path:'downloads'},
-  {id:'history',title:'История',icon:History,path:'history'},
   {id:'room',title:'Комната',icon:Volume2,path:'room/main'}
 ]
 
 type Props={
-  tab:string,room:Snapshot,people:HTMLElement|null,
+  tab:string,room:Snapshot,people:HTMLElement|null,stage:HTMLElement|null,
   send:(message:object)=>void,signal:Signal|null
 }
 
-export function Navigation({tab,room,people,send,signal}:Props) {
+export function Navigation({tab,room,people,stage,send,signal}:Props) {
   const [compact,setCompact]=useState(()=>localStorage.getItem('compactMenu')==='1')
   const [mobileOpen,setMobileOpen]=useState(false)
+  const joinButton=useRef<HTMLButtonElement>(null)
   const [roster,setRoster]=useState<HTMLDivElement|null>(null)
   const [small,setSmall]=useState(()=>matchMedia('(max-width: 890px)').matches)
   useEffect(()=>{
@@ -51,14 +51,16 @@ export function Navigation({tab,room,people,send,signal}:Props) {
       </div>
       <div className="navScroll">
         <nav>{links.map(({id,title,icon:Icon,path})=>
-          <a key={id} href={'#/'+path} title={title} aria-label={title} aria-current={tab===id?'page':undefined}>
-            <Icon size={19}/><span>{title}</span>
+          <a key={id} href={'#/'+path} aria-label={title} aria-current={tab===id?'page':id==='library' && tab==='history'?'location':undefined}
+            title={id==='room' && !room.voice.includes(room.self) && room.voice.length<2?'Комната · Двойной щелчок для входа в звонок':title}
+            onDoubleClick={id==='room'?()=>joinButton.current?.click():undefined}>
+            {id==='room' && room.presenter?<MonitorUp className="sharing" size={19}/>:<Icon size={19}/>}<span>{title}</span>
             {id==='room' && room.voice.length>0 && <small title="В звонке">{room.voice.length}</small>}
           </a>
         )}</nav>
         <div className="navVoice" ref={setRoster}/>
       </div>
-      <Voice room={room} signal={signal} send={send} roster={roster} people={people}/>
+      <Voice room={room} signal={signal} send={send} roster={roster} people={people} stage={stage} joinButton={joinButton}/>
       <a className="profile" href="#/settings" aria-label="Настройки профиля" title="Настройки профиля">
         <Avatar id={room.avatars?.[room.members.indexOf(room.self)]} name={name}/>
         <span className="title">{name}<small>{roomLabel(location.hostname)}</small></span><Pencil size={15}/>

@@ -10,13 +10,14 @@ export type BufferCommand = {type:'prepare'} | {type:'ready',token:string}
 export type Progress = { position: number, watchedAt: number, title?: string }
 export const subtitleCodes=['ru','ru.forced','en'] as const
 export type SubtitleCode=string
-export type Movie = { id: string, title: string, progress?: Progress, rutube?: string, saved?: boolean, poster?:string, bytes?:number, subtitles?:SubtitleCode[], stream?:boolean, pending?:boolean, stage?:string, problem?:string }
+export type Movie = { id: string, title: string, progress?: Progress, rutube?: string, saved?: boolean, poster?:string, bytes?:number, modified?:number, subtitles?:SubtitleCode[], stream?:boolean, pending?:boolean, stage?:string, problem?:string }
 export type Snapshot = {
   state: Playback, serverNow:number, names:string[], viewers: number, current: string | null, movies: Movie[]
   self:string, members:string[], preparing:string|null
   avatars?:(number|null)[]
   roomId:string|null, rooms:{id:string,name:string,count:number,current?:string|null}[], created?:string
   voice:string[]
+  presenter?:string|null
   chat:{id:number,author:string,name:string,text:string,avatar?:number}[]
 }
 

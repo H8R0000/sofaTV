@@ -61,6 +61,43 @@ test('MKV queue skips a broken file and publishes audio and ASS subtitles with a
   assert.equal((await get('/stream/master.m3u8')).match(/TYPE=AUDIO/g)?.length,2)
 })
 
+test('MP4 previews serve one small JPEG, revalidate and follow file changes',{skip,timeout:20000},async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'sofatv-preview-'))
+  t.after(()=>rm(dir,{recursive:true,force:true}))
+  const file=join(dir,'film.mp4')
+  function make(color:string,seconds:number) {
+    execFileSync(ffmpeg,['-v','error','-y','-f','lavfi','-i',`color=${color}:size=960x540:duration=${seconds}`,'-c:v','libx264',file])
+  }
+  make('red',1)
+  const app=createApp(dir)
+  await app.ready()
+  let first!:Promise<Snapshot>
+  const socket=await app.injectWS('/room?room=main',{headers:{host:'localhost'}},{onInit:ws=>{
+    first=new Promise(resolve=>ws.once('message',raw=>resolve(JSON.parse(String(raw)))))
+  }})
+  t.after(async()=>{socket.terminate();await app.close()})
+  const id=(await first).movies[0].id
+  assert.ok(id)
+  const url='/video/'+id+'/preview'
+  assert.equal((await app.inject('/video/missing/preview')).statusCode,404)
+  const [a,b]=await Promise.all([app.inject(url),app.inject(url)])
+  assert.equal(a.statusCode,200)
+  assert.equal(a.headers['content-type'],'image/jpeg')
+  assert.equal(a.rawPayload.readUInt16BE(),0xffd8)
+  assert.ok(a.rawPayload.length<50000)
+  assert.equal(Number(a.headers['x-video-duration']),1)
+  assert.deepEqual(a.rawPayload,b.rawPayload)
+  const headers={'if-none-match':String(a.headers.etag)}
+  assert.equal((await app.inject({url,headers})).statusCode,304)
+  make('blue',2)
+  const changed=await app.inject({url,headers})
+  assert.equal(changed.statusCode,200)
+  assert.equal(Number(changed.headers['x-video-duration']),2)
+  assert.notDeepEqual(a.rawPayload,changed.rawPayload)
+  await rm(file)
+  assert.equal((await app.inject(url)).statusCode,404)
+})
+
 test('non-font attachments prevent MKV removal',{skip},async t=>{
   const dir=await mkdtemp(join(tmpdir(),'sofatv-attachment-'))
   t.after(()=>rm(dir,{recursive:true,force:true}))

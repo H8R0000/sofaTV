@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { roomLabel, callAction, callPing, paneSize, dragPanes } from './room.ts'
+import { roomLabel, callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall } from './room.ts'
+
+test('room shortcut and join button only allow a fresh call entry',()=>{
+  assert.equal(canJoinCall([],'me',false),true)
+  assert.equal(canJoinCall(['friend'],'me',false),true)
+  assert.equal(canJoinCall([],'me',true),false)
+  assert.equal(canJoinCall(['me'],'me',false),false)
+  assert.equal(canJoinCall(['a','b'],'me',false),false)
+})
+
+test('call signal has no invented bars and decreases as latency rises',()=>{
+  assert.deepEqual([null,0,80,81,150,151,250,251].map(signalBars),[0,4,4,3,3,2,2,1])
+})
 
 test('call ping uses the selected WebRTC route and never invents missing measurements',()=>{
   const stats=new Map([

@@ -113,7 +113,8 @@ export function openLibrary(folder: string, rooms: Map<string, Room>, lookup = r
         const code=entry.slice(name.length+1,-4)
         if (/^[a-z]{2,3}(?:\.forced)?(?:\.\d+)?$/.test(code) && !tracks.includes(code)) tracks.push(code)
       }
-      movies.push({id, title: title || 'Видео · ' + name.slice(6,12), bytes:statSync(resolve(folder,name)).size,
+      const {size,mtimeMs}=statSync(resolve(folder,name))
+      movies.push({id, title: title || 'Видео · ' + name.slice(6,12), bytes:size,modified:mtimeMs,
         stream:entries.has(name+'.hls') || undefined, subtitles:tracks.length ? tracks : undefined, progress:history.get(name)})
     }
     for (const id of saved.keys()) addLink(id)

@@ -1,4 +1,6 @@
 .downloads { display:contents }
+.torrentUnavailable { display:block; cursor:not-allowed }
+.torrentUnavailable button { pointer-events:none }
 .downloadStatus { order:2; flex-basis:100% }
 .downloadStatus { flex:1 0 100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left }
 .downloadStatus progress { grid-column:1/-1 }
