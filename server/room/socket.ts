@@ -3,6 +3,7 @@ import { applyCommand, type Snapshot } from '../../shared/playback.ts'
 import { rutubeId } from '../../shared/sources.ts'
 import type { Library } from '../library/library.ts'
 import { Room, type openRooms } from './rooms.ts'
+import { isAvatar } from '../../shared/avatars.ts'
 
 function animalName(taken:string[]) {
   const animals=['Fox','Otter','Panda','Lynx','Rabbit','Owl','Koala','Tiger','Penguin','Badger','Falcon','Wolf']
@@ -17,6 +18,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
   const lobby=new Room('','')
   const clients = app.websocketServer.clients
   const names = new WeakMap<object,string>()
+  const avatars = new WeakMap<object,number>()
   const sessions=new Map<object,{self:string,r:Room}>()
   let sequence=0
 
@@ -28,6 +30,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       const {self,r}=session
       const {state,members,current,chat,voice}=r
       const snapshot:Snapshot={state,serverNow:Date.now(),names:Array.from(members.keys(),c=>names.get(c)!),
+        avatars:Array.from(members.keys(),c=>avatars.get(c) ?? null),
         viewers:members.size,current,movies:library.movies,preparing:r.pending?.token ?? null,members:[...members.values()],chat,voice:[...voice],
         self,roomId:r.id || null,rooms:list,created:client===creator ? created : undefined}
       client.send(JSON.stringify(snapshot))
@@ -41,7 +44,17 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
     broadcast(r)
   }
 
-  app.get<{Querystring:{room?:string}}>('/room', {websocket: true}, (socket,request) => {
+  function stopWatching(r:Room,self:string) {
+    if (!r.watching.delete(self)) return
+    r.pending?.waiting.delete(self)
+    if (!r.watching.size) {
+      r.cancelStart()
+      if (r.state.playing) r.state=applyCommand(r.state,{type:'pause'},Date.now())
+      remember(r)
+    } else if (r.pending && !r.pending.waiting.size) start(r)
+  }
+
+  app.get<{Querystring:{room?:string,viewing?:string}}>('/room', {websocket: true}, (socket,request) => {
     const self=crypto.randomUUID()
     const r=rooms.get(request.query.room ?? '') ?? lobby
     const {members,voice,chat}=r
@@ -50,6 +63,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
     sessions.set(socket,{self,r})
     if (r!==lobby) {
       members.set(socket,self)
+      if (request.query.viewing!=='0') r.watching.add(self)
     }
     socket.on('message', raw => {
       let input: unknown
@@ -57,6 +71,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       if (!input || typeof input !== 'object' || !('type' in input)) return
       if (input.type === 'name' && 'name' in input && typeof input.name === 'string') {
         names.set(socket,input.name.trim().slice(0,24) || fallback)
+        if ('avatar' in input && isAvatar(input.avatar)) avatars.set(socket,input.avatar)
         return broadcast()
       }
       if (input.type === 'refresh') {
@@ -76,10 +91,13 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
         return
       }
       const {current,state}=r
+      if (input.type==='viewing' && 'enabled' in input && typeof input.enabled==='boolean') {
+        if (input.enabled) r.watching.add(self)
+        else stopWatching(r,self)
+        return broadcast(r)
+      }
       if (input.type==='voice' && 'enabled' in input && typeof input.enabled==='boolean') {
-        if (!input.enabled) {
-          if (voice.has(self)) voice.clear()
-        }
+        if (!input.enabled) voice.delete(self)
         else if (voice.size<2) voice.add(self)
         return broadcast(r)
       }
@@ -94,7 +112,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       if (input.type==='chat' && 'text' in input && typeof input.text==='string') {
         const text=input.text.trim()
         if (!text || text.length>500) return
-        chat.push({id:++sequence,author:self,name:names.get(socket)!,text})
+        chat.push({id:++sequence,author:self,name:names.get(socket)!,avatar:avatars.get(socket),text})
         if (chat.length>50) chat.shift()
         return broadcast(r)
       }
@@ -135,7 +153,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       }
       if (!current || input.id !== current) return
       if (input.type==='prepare' && files.has(current) && !state.playing && !r.pending) {
-        r.pending={token:crypto.randomUUID(),waiting:new Set(members.values()),
+        r.pending={token:crypto.randomUUID(),waiting:new Set(r.watching),
           timer:setTimeout(()=>start(r),6000)}
         return broadcast(r)
       }
@@ -156,16 +174,9 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       sessions.delete(socket)
       if (r===lobby) return
       members.delete(socket)
-      if (voice.has(self)) voice.clear()
-      r.pending?.waiting.delete(self)
-      if (!members.size) {
-        r.cancelStart()
-        if (r.state.playing) r.state = applyCommand(r.state, {type:'pause'}, Date.now())
-        remember(r)
-        chat.length=0
-      } else if (r.pending && !r.pending.waiting.size) {
-        start(r)
-      }
+      voice.delete(self)
+      stopWatching(r,self)
+      if (!members.size) chat.length=0
       broadcast()
     })
     broadcast()

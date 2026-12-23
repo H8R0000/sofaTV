@@ -1,25 +1,28 @@
 import { useEffect, useRef } from 'react'
 import { MessageCircle, Send, Users } from 'lucide-react'
 import type { Snapshot } from '../../../shared/playback.ts'
-import { Voice, type Signal } from './Voice'
 import { Splitter } from './Splitter'
+import { Avatar } from '../app/Appearance'
 
-export function RoomPanel({room,send,signal}:{room:Snapshot,send:(message:object)=>void,signal:Signal|null}) {
+export function RoomPanel({room,send,people}:{room:Snapshot,send:(message:object)=>void,people:(node:HTMLDivElement|null)=>void}) {
   const box=useRef<HTMLDivElement>(null)
   const latest=room.chat.at(-1)?.id ?? 0
   useEffect(()=>{
     if (box.current) box.current.scrollTop=box.current.scrollHeight
   },[latest])
-  return <aside className="roomPanel">
+  return <aside className={room.voice.length?'roomPanel':'roomPanel chatOnly'}>
     <section className="peopleCard">
-      <h2><Users size={17}/>Участники <span>{room.viewers}</span></h2>
-      <Voice room={room} send={send} signal={signal}/>
+      <h2><Users size={17}/>В звонке <span>{room.voice.length}</span></h2>
+      <div className="roomDevices" ref={people}/>
     </section>
     <Splitter pane="chat"/>
     <section className="chatCard">
       <h2><MessageCircle size={17}/>Чат</h2>
       <div className="chatLog" role="log" ref={box}>
-        {room.chat.map(line=><p key={line.id}><strong>{line.name}</strong> {line.text}</p>)}
+        {room.chat.map(line=><p key={line.id}>
+          <Avatar id={line.avatar} name={line.name}/>
+          <span><strong>{line.name}</strong> {line.text}</span>
+        </p>)}
       </div>
       <form className="linkForm" onSubmit={e=>{
         e.preventDefault()

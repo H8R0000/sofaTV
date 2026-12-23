@@ -14,9 +14,10 @@ export type Movie = { id: string, title: string, progress?: Progress, rutube?: s
 export type Snapshot = {
   state: Playback, serverNow:number, names:string[], viewers: number, current: string | null, movies: Movie[]
   self:string, members:string[], preparing:string|null
+  avatars?:(number|null)[]
   roomId:string|null, rooms:{id:string,name:string,count:number,current?:string|null}[], created?:string
   voice:string[]
-  chat:{id:number,author:string,name:string,text:string}[]
+  chat:{id:number,author:string,name:string,text:string,avatar?:number}[]
 }
 
 export function localPlayback(state:Playback, serverNow:number, now:number):Playback {

@@ -1,4 +1,12 @@
 import type { Movie } from '../../../shared/playback.ts'
+import { GiB } from '../../../shared/storage.ts'
+
+export function removalSummary(count:number,bytes:number) {
+  const large=bytes>=GiB
+  const size=(bytes/(large?GiB:GiB/1024)).toLocaleString('ru',{maximumFractionDigits:large?1:0})
+  const estimate=bytes>0 && bytes<GiB/1024 ? '< 1 МиБ' : `≈ ${size} ${large?'ГиБ':'МиБ'}`
+  return count>1 ? `${count} видео · ${estimate}` : estimate
+}
 
 export type Episode={season:number,number:number,movie:Movie}
 export type Card={title:string,movie:Movie,episodes:Episode[]}

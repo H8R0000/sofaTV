@@ -1,6 +1,6 @@
 # sofaTV
 
-Self-hosted video rooms with synchronized playback, text chat, and video calls for two. Both participants can play, pause, and seek.
+A self-hosted video room with synchronized playback, text chat, and video calls for two. Both participants can play, pause, and seek.
 
 - Upload MP4 or MKV files, browse series by season, or open public RUTUBE links.
 - Check free space and download selected episodes with optional qBittorrent integration.
@@ -9,13 +9,15 @@ Self-hosted video rooms with synchronized playback, text chat, and video calls f
 - Check buffered playback time and choose WebVTT subtitles.
 - Switch audio tracks and buffer while paused on [prepared HLS streams](docs/GUIDE.md#подготовка-потока).
 - Keep cameras and chat visible in full screen.
+- Stay in a call while browsing the library. Choose a theme and profile avatar.
+- Review the estimated space savings before deleting movies, episodes, seasons, or entire series.
 
 ## Quick start
 
 Requires Git and Node.js 24+. MKV processing requires FFmpeg and ffprobe and removes the server-side MKV after verification. On Windows PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
-git clone --branch v0.6.0 https://github.com/H8R0000/sofaTV.git
+git clone --branch v0.7.0 https://github.com/H8R0000/sofaTV.git
 cd sofaTV
 npm ci
 npm run build
@@ -31,7 +33,7 @@ Stop the local server with Ctrl+C before switching modes. Both participants must
 - **Tailscale** — Run `tailscale serve 3212`, then `npm run tailscale -- <hostname>` in another terminal. Use the hostname from Serve without `https://`. Open the HTTPS URL for camera and microphone access.
 - **Trusted LAN** — Run `npm run lan -- <local-ip>` and share the generated invite link.
 
-Anyone with access can upload and download videos. Keep the server off the public internet.
+Anyone with access can upload, download, and permanently delete videos. Keep the server off the public internet.
 
 ## Development
 

@@ -160,6 +160,8 @@ export function openLibrary(folder: string, rooms: Map<string, Room>, lookup = r
   refresh()
   return {
     folder, files, imports, storage, refresh, remember, select,
+    forget: (name:string)=>history.save(name),
+    inUse: (id:string)=>[...rooms.values()].some(room=>room.current===id),
     get movies() { return movies },
     addLink, updateLink, loadCovers
   }

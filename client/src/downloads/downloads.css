@@ -3,9 +3,9 @@
 .downloadStatus { flex:1 0 100%; min-width:0; display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left }
 .downloadStatus progress { grid-column:1/-1 }
 .torrentForm,.torrentForm form { display:grid; grid-template-columns:minmax(0,1fr); gap:12px }
-.torrentForm input[name=magnet] { background:#141413; padding:12px; border:1px solid var(--line); border-radius:3px}
+.torrentForm input[name=magnet] { background:var(--base); padding:12px; border:1px solid var(--line); border-radius:3px}
 .torrentForm button { justify-content:center }
-.torrentForm [role=alert] { color:#ffb664 }
+.torrentForm [role=alert] { color:var(--danger) }
 .episodeFiles { max-height:35dvh; overflow:auto }
 .episodeFiles label { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:10px; align-items:center; font-size:14px; padding:12px 4px; cursor:pointer; border-bottom:1px solid var(--line) }
 @media(max-width:620px) { .downloadStatus { flex-basis:100% } }

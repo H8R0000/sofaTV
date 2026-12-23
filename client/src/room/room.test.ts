@@ -1,6 +1,19 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { roomLabel, callAction, paneSize, dragPanes } from './room.ts'
+import { roomLabel, callAction, callPing, paneSize, dragPanes } from './room.ts'
+
+test('call ping uses the selected WebRTC route and never invents missing measurements',()=>{
+  const stats=new Map([
+    ['old',{type:'candidate-pair',currentRoundTripTime:0.31}],
+    ['active',{type:'candidate-pair',currentRoundTripTime:0.0327}],
+    ['transport',{type:'transport',selectedCandidatePairId:'active'}]
+  ])
+  assert.equal(callPing(stats),33)
+  stats.delete('active')
+  assert.equal(callPing(stats),null)
+  stats.delete('transport')
+  assert.equal(callPing(stats),null)
+})
 
 test('dragging a seam moves only that axis, the junction moves both',()=>{
   const start={sidebar:320,chat:200}
@@ -25,8 +38,7 @@ test('local and shared rooms are distinguishable before opening the panel',()=>{
 })
 
 test('voice distinguishes empty room, outgoing and incoming calls',()=>{
-  assert.deepEqual(callAction(1,0),{label:'Ждём собеседника',disabled:true})
-  assert.deepEqual(callAction(2,0),{label:'Войти в звонок',disabled:false})
-  assert.deepEqual(callAction(2,1),{label:'Присоединиться',disabled:false})
-  assert.equal(callAction(3,2).disabled,true)
+  assert.deepEqual(callAction(0),{label:'Войти в звонок',disabled:false})
+  assert.deepEqual(callAction(1),{label:'Присоединиться',disabled:false})
+  assert.equal(callAction(2).disabled,true)
 })

@@ -9,7 +9,7 @@
 .roomLayout:fullscreen :is(.bar,.actions,.memberLine,.audioOptions,.voice,h2,.splitter.chat,.member:not(:has(.camera))) {
   display:none;
 }
-.roomLayout:fullscreen .roomPanel { display:flex; flex-direction:column; gap:0; background:#141413 }
+.roomLayout:fullscreen .roomPanel { display:flex; flex-direction:column; gap:0; background:var(--fill) }
 .roomLayout:fullscreen .peopleCard { display:contents }
 .roomLayout:fullscreen .member { min-height:0; flex:0 1 auto; aspect-ratio:16/9; width:100%; background:black }
 .roomLayout:fullscreen .camera { height:100%; max-height:none; margin:0; border-radius:0 }

@@ -1,8 +1,10 @@
+import { createPortal } from 'react-dom'
+import { Avatar } from '../app/Appearance'
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Mic, MicOff, Phone, PhoneOff, Video, VideoOff, Volume2 } from 'lucide-react'
+import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff, Volume2 } from 'lucide-react'
 import { cameraLink } from './camera.ts'
 import type { Snapshot } from '../../../shared/playback.ts'
-import { callAction } from './room.ts'
+import { callAction, callPing } from './room.ts'
 
 export type Signal = {type:'signal',from:string,data:RTCSessionDescriptionInit}
 
@@ -16,8 +18,8 @@ function Camera({stream,self}:{stream:MediaStream,self:boolean}) {
   return <video className={self?'camera mirror':'camera'} ref={ref} autoPlay muted playsInline/>
 }
 
-function Level({stream,context}:{stream:MediaStream|null,context:AudioContext|null}) {
-  const bar=useRef<HTMLSpanElement>(null)
+function useSpeaking(stream:MediaStream|null,context:AudioContext|null) {
+  const [speaking,setSpeaking]=useState(false)
   useEffect(()=>{
     if (!stream || !context) return
     const source=context.createMediaStreamSource(stream)
@@ -27,20 +29,22 @@ function Level({stream,context}:{stream:MediaStream|null,context:AudioContext|nu
     const samples=new Uint8Array(meter.fftSize)
     const timer=setInterval(()=>{
       meter.getByteTimeDomainData(samples)
-      bar.current?.classList.toggle('speaking',samples.some(v=>Math.abs(v-128)>6))
+      setSpeaking(samples.some(v=>Math.abs(v-128)>6))
     },100)
-    return ()=>{clearInterval(timer);source.disconnect();bar.current?.classList.remove('speaking')}
+    return ()=>{clearInterval(timer);source.disconnect();setSpeaking(false)}
   },[stream,context])
-  return <span className="level" ref={bar}/>
+  return speaking
 }
 
-export function Voice({room,signal,send}:{room:Snapshot,signal:Signal|null,send:(m:object)=>void}) {
+export function Voice({room,signal,send,roster,people}:{
+  room:Snapshot,signal:Signal|null,send:(m:object)=>void,roster:HTMLElement|null,people:HTMLElement|null
+}) {
   const [mic,setMic]=useState<MediaStream|null>(null)
   const [remote,setRemote]=useState<MediaStream|null>(null)
   const [busy,setBusy]=useState(false)
   const [connected,setConnected]=useState(false)
   const [muted,setMuted]=useState(false)
-  const [expanded,setExpanded]=useState('')
+  const [ping,setPing]=useState<number|null>(null)
   const [volume,setVolume]=useState(1)
   const [error,setError]=useState('')
   const [blocked,setBlocked]=useState(false)
@@ -56,7 +60,7 @@ export function Voice({room,signal,send}:{room:Snapshot,signal:Signal|null,send:
   const wasJoined=useRef(false)
   const other=joined ? room.voice.find(id=>id!==room.self) : undefined
   const caller=room.voice[0]===room.self
-  const action=callAction(room.viewers,room.voice.length)
+  const action=callAction(room.voice.length)
   const available=useRef(false)
   available.current=!action.disabled
 
@@ -182,60 +186,92 @@ export function Voice({room,signal,send}:{room:Snapshot,signal:Signal|null,send:
     if(remote) void el.play().catch(()=>{if(el.srcObject===remote) setBlocked(true)})
   },[remote])
 
-  return <>
+  useEffect(()=>{
+    const pc=peer.current
+    if (!connected || !pc) return
+    let active=true
+    const measure=async()=>{
+      const value=await pc.getStats().then(callPing).catch(()=>null)
+      if (active) setPing(value)
+    }
+    void measure()
+    const timer=setInterval(measure,3000)
+    return ()=>{active=false;clearInterval(timer);setPing(null)}
+  },[connected,other])
+
+  const speaking=useSpeaking(mic,context.current)
+  const partnerSpeaking=useSpeaking(remote,context.current)
+  const members=(panel:'menu'|'room')=><>
     {room.members.map((id,index)=>{
+      if (!room.voice.includes(id)) return null
       const self=id===room.self
-      const open=expanded===id
-      const present=room.voice.includes(id)
+      const volumeId='volume-'+panel+'-'+id
+      const adjustable=id===other
       const stream=self?camera:id===other?partnerCamera:null
-      const cameraLabel=!connected?'Камера доступна в звонке':camera?'Выключить камеру':'Включить камеру'
       return <div className="member" key={id}>
         <div className="memberLine">
-        <button className="person" disabled={self} aria-expanded={self?undefined:open} onClick={()=>setExpanded(open?'':id)}>
-          <span className="avatar">{room.names[index].slice(0,1).toUpperCase()}</span>
+        <button className="person" title={room.names[index]} aria-label={room.names[index]} disabled={!adjustable} popoverTarget={adjustable?volumeId:undefined}>
+          <Avatar id={room.avatars?.[index]} name={room.names[index]}>
+            <span className={(self?speaking:adjustable && partnerSpeaking)?'level speaking':'level'}/>
+          </Avatar>
           <span className="personName" aria-current={self?'true':undefined}>{room.names[index]}</span>
-          {present && <Level stream={self?mic:remote} context={context.current}/>}
-          {!self && <ChevronDown size={15}/>}
+          {self && muted && <MicOff size={14}/>}
+          {adjustable && <Volume2 size={15}/>}
         </button>
-        {self && <>
-          <button className="device" title={muted?'Включить микрофон':'Выключить микрофон'}
-            aria-label={muted?'Включить микрофон':'Выключить микрофон'} disabled={busy} onClick={()=>{
-            if(mic) mic.getAudioTracks()[0].enabled=muted
-            setMuted(!muted)
-          }}>
-            {muted?<MicOff size={17} color="#ff909e"/>:<Mic size={17}/>}
-          </button>
-          <button className="device" title={cameraLabel} aria-label={cameraLabel} disabled={!connected || requesting}
-            onClick={toggleCamera}>{camera?<Video size={18} color="#87e8bc"/>:<VideoOff size={18}/>}</button>
-        </>}
         </div>
-        {open && <div className="audioOptions">
+        {adjustable && <div id={volumeId} popover="auto" className="audioOptions" onBeforeToggle={event=>{
+          if (event.newState!=='open') return
+          const panel=event.currentTarget
+          const row=panel.previousElementSibling!.getBoundingClientRect()
+          panel.style.setProperty('--row-right',row.right+'px')
+          panel.style.top=row.bottom+100<window.innerHeight ? row.bottom+5+'px' : 'auto'
+          panel.style.bottom=panel.style.top==='auto' ? window.innerHeight-row.top+5+'px' : 'auto'
+        }}>
           <label>
-            <Volume2 size={16}/>
-            <input aria-label="Громкость собеседника" type="range" min="0" max="1" step="0.01"
-              value={volume} onChange={e=>{
-                const next=Number(e.target.value)
+            <span>Громкость <b>{Math.round(volume*100)}%</b></span>
+            <input aria-label={'Громкость · '+room.names[index]} type="range" min="0" max="100"
+              value={Math.round(volume*100)} onChange={e=>{
+                const next=Number(e.target.value)/100
                 audio.current!.volume=next
                 setVolume(next)
               }}/>
-            {Math.round(volume*100)}%
           </label>
         </div>}
-        {stream && <Camera stream={stream} self={self}/>}
+        {stream && (panel==='room' || !people) && <Camera stream={stream} self={self}/>}
       </div>
     })}
-    <div className="voice">
+  </>
+  const micLabel=muted?'Включить микрофон':'Выключить микрофон'
+  const cameraLabel=!connected?'Камера доступна в звонке':camera?'Выключить камеру':'Включить камеру'
+  const status=connected?'На связи':other?'Соединение':'В звонке один участник'
+  return <>
     <audio ref={audio}/>
-    {!mic ? <button disabled={busy || action.disabled} onClick={join}>
-      <Phone size={16}/>{busy?'Доступ к микрофону…':action.label}
-    </button> : <>
-      <div className="callState">
-        <span role="status">{connected?'На связи':other?'Соединяемся…':'Ждём ответа'}</span>
-        <button title="Выйти из звонка" onClick={()=>leave()}><PhoneOff size={17} color="#ff909e"/></button>
+    {roster && createPortal(members('menu'),roster)}
+    {people && createPortal(members('room'),people)}
+    <div className="voice">
+      <div className="callBar">
+        {mic ? <span className="callSignal" role="status" aria-label={status} title={connected && ping!==null?'Пинг до собеседника':status}>
+          {connected && ping!==null && <>{ping} мс</>}
+        </span> : <button className="joinCall" title={action.label}
+          aria-label={action.label} disabled={busy || action.disabled} onClick={join}>
+          <Phone size={16}/><span>{busy?'Подключение…':action.label}</span>
+        </button>}
+        <button title={micLabel} aria-label={micLabel} disabled={busy} onClick={()=>{
+          if(mic) mic.getAudioTracks()[0].enabled=muted
+          setMuted(!muted)
+        }}>
+          {muted?<MicOff size={18} color="var(--danger)"/>:<Mic size={18}/>}
+        </button>
+        {mic && <>
+          <button title={cameraLabel} aria-label={cameraLabel} disabled={!connected || requesting}
+            onClick={toggleCamera}>{camera?<Video size={18} color="var(--online)"/>:<VideoOff size={18}/>}</button>
+          <button className="hangUp" title="Выйти из звонка" aria-label="Выйти из звонка" onClick={()=>leave()}>
+            <PhoneOff size={18}/>
+          </button>
+        </>}
       </div>
-      {blocked && <button onClick={()=>void audio.current?.play().then(()=>setBlocked(false))}>Включить звук</button>}
-    </>}
-    {error && <small role="alert">{error}</small>}
+      {blocked && <button title="Включить звук" onClick={()=>void audio.current?.play().then(()=>setBlocked(false))}><Volume2 size={16}/><span>Включить звук</span></button>}
+      {error && <small role="alert">{error}</small>}
     </div>
   </>
 }

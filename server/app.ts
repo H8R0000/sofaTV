@@ -8,6 +8,7 @@ import { openLibrary } from './library/library.ts'
 import { rutubeInfo } from './library/rutube.ts'
 import { registerVideo } from './library/video.ts'
 import { registerUpload } from './library/upload.ts'
+import { registerRemoval } from './library/removal.ts'
 import { registerImports } from './media/imports.ts'
 import { openRooms } from './room/rooms.ts'
 import { registerRoomSocket } from './room/socket.ts'
@@ -41,6 +42,7 @@ export function createApp(folder: string, access?:Access, lookup = rutubeInfo, t
       processImports()
     }
     registerUpload(scope, library, onUpload)
+    registerRemoval(scope, library, broadcast)
     registerDownloads(scope, library, torrent?.api, !!torrent?.demo, () => {
       library.refresh()
       onUpload()

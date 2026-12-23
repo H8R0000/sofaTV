@@ -1,6 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { catalog } from './catalog.ts'
+import { catalog, removalSummary } from './catalog.ts'
+
+test('removal shows a rounded estimate and counts only multiple videos',()=>{
+  assert.equal(removalSummary(1,323.48*1024**2),'≈ 323 МиБ')
+  assert.equal(removalSummary(1,120000),'< 1 МиБ')
+  assert.equal(removalSummary(3,1.52*1024**3),'3 видео · ≈ 1,5 ГиБ')
+})
 
 test('series group across releases, keep variants and sort episodes numerically',()=>{
   const cards=catalog([

@@ -1,5 +1,17 @@
 export type Pane='sidebar'|'chat'
 
+export function callPing(stats:RTCStatsReport) {
+  let pairId:string|undefined
+  const times=new Map<string,number>()
+  stats.forEach((stat,id)=>{
+    if (stat.type==='transport' && stat.selectedCandidatePairId) pairId=stat.selectedCandidatePairId
+    if (stat.type==='candidate-pair' && Number.isFinite(stat.currentRoundTripTime) && stat.currentRoundTripTime>=0)
+      times.set(id,stat.currentRoundTripTime)
+  })
+  const seconds=pairId ? times.get(pairId) : undefined
+  return seconds===undefined ? null : Math.round(seconds*1000)
+}
+
 export function dragPanes(start:Record<Pane,number>,target:Pane|'corner',dx:number,dy:number) {
   return {
     ...(target!=='chat' && {sidebar:start.sidebar-dx}),
@@ -18,8 +30,7 @@ export function roomLabel(hostname:string) {
   return hostname.endsWith('.ts.net') ? 'Tailscale' : 'По сети'
 }
 
-export function callAction(viewers:number, voices:number) {
-  if (viewers<2) return {label:'Ждём собеседника',disabled:true}
+export function callAction(voices:number) {
   if (voices>=2) return {label:'В звонке двое',disabled:true}
   return {label:voices ? 'Присоединиться' : 'Войти в звонок',disabled:false}
 }

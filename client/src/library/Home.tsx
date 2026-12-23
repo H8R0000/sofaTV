@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { LayoutGrid, List, Film, Play, RefreshCw, RotateCcw, Search, TvMinimalPlay, Layers } from 'lucide-react'
 import { catalog, type Card } from './catalog.ts'
 import { Dialog } from '../ui/Dialog'
+import { Remove, Removal, type Selection } from './Removal'
 import { positionAt, type Movie, type Snapshot } from '../../../shared/playback.ts'
 
 type Props = {
@@ -35,24 +36,32 @@ function Frame({movie, offset, onDuration}: {
     onSeeked={() => setVisible(true)} onError={() => setVisible(false)}/>
 }
 
-function Episodes({card,select,close}:{card:Card,select:Props['select'],close:()=>void}) {
+function Episodes({card,select,close,choose}:{card:Card,select:Props['select'],close:()=>void,choose:(selection:Selection)=>void}) {
   const seasons=[...new Set(card.episodes.map(e=>e.season))]
-  const [season,setSeason]=useState(card.episodes.find(e=>e.movie===card.movie)?.season ?? seasons[0])
+  const [chosen,setSeason]=useState(card.episodes.find(e=>e.movie===card.movie)?.season ?? seasons[0])
+  const season=seasons.includes(chosen)?chosen:seasons[0]
+  const episodes=card.episodes.filter(e=>e.season===season)
   return <Dialog title={card.title} close={close}>
-    <div className="seasons">{seasons.map(n=><button key={n} aria-pressed={n===season} onClick={()=>setSeason(n)}>Сезон {n}</button>)}</div>
-    {card.episodes.filter(e=>e.season===season).map(({number,movie})=>
-      <button key={movie.id} className="pickRow" title={movie.title} disabled={movie.pending}
+    <div className="seasons">{seasons.map(n=><button key={n} aria-pressed={n===season} onClick={()=>setSeason(n)}>Сезон {n}</button>)}
+      <Remove label={'сезон '+season+' · '+card.title} movies={episodes.map(e=>e.movie)} choose={choose}/>
+    </div>
+    {episodes.map(({number,movie})=>
+      <div className="episodeRow" key={movie.id}>
+      <button className="pickRow" title={movie.title} disabled={movie.pending}
         onClick={()=>select(movie.id,!!movie.progress)}>
         <span>Серия {number}</span>
         <small>{movie.pending?(movie.problem || movie.stage || 'В очереди'):movie.progress?'С '+stamp(movie.progress.position):movie.stream?'HLS':'MP4'}</small>
         {!movie.pending && <Play size={16}/>}
-      </button>)}
+      </button>
+      <Remove label={movie.title} movies={[movie]} choose={choose}/>
+      </div>)}
   </Dialog>
 }
 
 export function Home({room, select, previews, addButton, refresh, searching, historyOnly}: Props) {
   const [list,setList]=useState(false)
   const [series,setSeries]=useState('')
+  const [removal,setRemoval]=useState<Selection>()
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState('recent')
   const [durations, setDurations] = useState<Record<string, number>>({})
@@ -101,7 +110,8 @@ export function Home({room, select, previews, addButton, refresh, searching, his
     </button>)}
   </section>
   return <>
-    {opened && <Episodes card={opened} close={()=>setSeries('')} select={(id,resume)=>{setSeries('');select(id,resume)}}/>}
+    {opened && <Episodes card={opened} choose={setRemoval} close={()=>setSeries('')} select={(id,resume)=>{setSeries('');select(id,resume)}}/>}
+    {removal && <Removal selection={removal} close={()=>setRemoval(undefined)} done={()=>{setRemoval(undefined);setSeries('')}}/>}
     {hero && !term && <section className="hero">
       <div className="thumb">{frame(hero)}</div>
       <div className="copy">
@@ -145,9 +155,10 @@ export function Home({room, select, previews, addButton, refresh, searching, his
           {m.problem && <button onClick={refresh}>Повторить</button>}
         </div>)}
       </div>}
-      {!library.length ? !room.roomId && <p className="emptyLibrary">В медиатеке пока нет видео</p> : !matches.length ? <p>Ничего не найдено</p> :
+      {!library.length ? <p className="emptyLibrary">В медиатеке пока нет видео</p> : !matches.length ? <p>Ничего не найдено</p> :
         <div className={list?"movies rows":"movies"}>
-          {matches.map(({movie,title,episodes}) => <button key={movie.id} className="movie" disabled={movie.pending && !episodes.length}
+          {matches.map(({movie,title,episodes}) => <div key={movie.id} className="movieCard">
+            <button className="movie" disabled={movie.pending && !episodes.length}
             onClick={() => episodes.length ? setSeries(title) : select(movie.id)}>
             <span className="thumb">
               {frame(movie)}
@@ -158,7 +169,10 @@ export function Home({room, select, previews, addButton, refresh, searching, his
               {timeline(movie)}
             </span>
             <span className="title">{title}</span>
-          </button>)}
+            </button>
+            <Remove label={episodes.length?'весь сериал «'+title+'»':title}
+              movies={episodes.length?episodes.map(e=>e.movie):[movie]} choose={setRemoval}/>
+          </div>)}
         </div>}
     </section>
   </>

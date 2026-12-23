@@ -18,8 +18,9 @@ export function openHistory(folder: string) {
   return {
     keys: () => entries.keys(),
     get: (name: string) => entries.get(name),
-    save(name: string, progress: Progress) {
-      entries.set(name, progress)
+    save(name: string, progress?: Progress) {
+      if (progress) entries.set(name, progress)
+      else if (!entries.delete(name)) return
       const temp = file + '.' + process.pid + '.tmp'
       try {
         writeFileSync(temp, JSON.stringify([...entries]))

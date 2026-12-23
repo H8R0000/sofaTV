@@ -3,14 +3,15 @@ import { lstat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import type { Library } from './library.ts'
 
+export const streamPart=/^(?:master\.m3u8|(?:v|a\d+)(?:\.m3u8|-init\.mp4|-\d+\.m4s))$/
+
 export function registerVideo(app: FastifyInstance, library: Library) {
   const {folder, files, storage} = library
   app.get('/video/storage',async(_,reply)=>reply.header('Cache-Control','no-store').send(storage()))
   app.get<{Params:{id:string,part:string}}>('/video/:id/stream/:part',async(request,reply)=>{
     const {id,part}=request.params
     const name=files.get(id)
-    if (!name || !library.movies.find(m=>m.id===id)?.stream ||
-      !/^(?:master\.m3u8|(?:v|a\d+)(?:\.m3u8|-init\.mp4|-\d+\.m4s))$/.test(part))
+    if (!name || !library.movies.find(m=>m.id===id)?.stream || !streamPart.test(part))
       return reply.code(404).send()
     const root=resolve(folder,name+'.hls')
     if (!(await lstat(resolve(root,part)).catch(()=>null))?.isFile()) return reply.code(404).send()

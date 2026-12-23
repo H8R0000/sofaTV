@@ -1,16 +1,12 @@
-.storage { order:-1; display:flex; align-items:center; gap:14px; padding:14px 18px; margin-bottom:26px; background:var(--fill); border:1px solid var(--line); border-radius:3px; color:var(--accent) }
-.storage div { flex:1 }
-.storage small { flex-wrap:wrap; justify-content:space-between; margin-bottom:9px }
-.storage b { color:#eeeaf9; font-weight:500; font-variant-numeric:tabular-nums }
-.storage.low small,.storage.low svg { color:#ffbd80 }
-.storage.low progress { --accent:#ffb664 }
-.catalogDialog { background:var(--fill); color:white; width:min(460px,92vw); max-height:80dvh; padding:0; border-radius:5px; border:1px solid #ffffff23; box-shadow:0 20px 70px #0007 }
+.storage { font-size:13px; font-variant-numeric:tabular-nums; gap:7px }
+.storage.low { color:var(--third) }
+.catalogDialog { background:var(--fill); color:var(--text); width:min(460px,92vw); max-height:80dvh; padding:0; border-radius:5px; border:1px solid var(--line); box-shadow:0 20px 70px #0007 }
 .catalogDialog::backdrop { background:#060611b8; backdrop-filter:blur(4px) }
 .catalogDialog>div { padding:22px; overflow-wrap:anywhere }
 .dialogTitle h2 { font-size:22px }
 .dialogTitle button { color:var(--muted); padding:6px }
 .seasons { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px }
-.seasons [aria-pressed=true] { color:#141413; background:var(--accent) }
+.seasons [aria-pressed=true] { color:var(--ink); background:var(--accent) }
 .pickRow { width:100%; min-height:54px; text-align:left; border-top:1px solid var(--line); border-radius:3px}
 .pickRow small { margin-left:auto; font-size:13px; font-weight:400 }
 .pickRow svg { color:var(--accent) }
@@ -29,44 +25,33 @@
 }
 
 .landing { width:100%; padding:0 }
-.dashboard { display:grid; grid-template-columns:clamp(210px,17vw,265px) minmax(0,1fr) }
-.navigation { position:sticky; top:0; height:100dvh; display:flex; flex-direction:column; padding:24px 12px; background:#141413; border-right:1px solid #262625; overflow:auto }
-.navigation .brand { margin:0 12px 42px; letter-spacing:-.055em; font-weight:600 }
-.navigation nav button { width:100%; padding:13px 15px; color:var(--muted); font-weight:500; gap:13px }
-.navigation [aria-current] { color:white; background:#242423; box-shadow:inset 2px 0 var(--accent) }
-.navigation .storage { order:0; margin:auto 0 0; padding:18px 12px; border:none; background:none }
-.navigation .storage svg { display:none }
-.storage small,.storage b { font-size:12px; color:var(--muted) }
-.storage:not(.low) progress { --accent:#777773 }
+.dashboard { display:grid; grid-template-columns:clamp(250px,18vw,282px) minmax(0,1fr) }
+.navigation { position:sticky; top:0; height:100dvh; display:flex; flex-direction:column; padding:24px 12px; background:var(--side); border-right:1px solid var(--line); overflow:auto }
+.navigation .brand { margin:0 0 0 6px; letter-spacing:-.055em; font-weight:600 }
+.navigation nav a { width:100%; padding:13px 15px; color:var(--muted); font-weight:500; gap:13px }
+.navigation nav [aria-current] { color:var(--text); background:var(--active); box-shadow:inset 2px 0 var(--accent) }
 .profile { margin-top:12px; border-top:1px solid var(--line); padding-top:18px }
-.profile b { display:grid; place-items:center; width:32px; height:32px; border-radius:50%; background:#443337; color:var(--accent); flex:none }
 .profile svg { margin-left:auto }
 .shelf { width:100%; max-width:1510px; margin:auto; margin-top:0; padding:clamp(28px,5.5vw,86px) 4.8% }
 .shelfHeading,.quick { display:flex; align-items:center; gap:10px }
-.shelfHeading { margin-bottom:26px }
+.shelfHeading { margin-bottom:26px; flex-wrap:wrap }
 .shelfHeading h1 { margin-right:auto; font-size:28px }
 .shelfHeading button { padding:8px; font-weight:400 }
 .quick { flex-wrap:wrap }
-.quick>button:not(.primary),.copy button:not(.primary) { background:#242423; border:1px solid #383837; color:#f1f0eb; font-weight:500 }
-.quick>button:not(.primary):hover,.copy button:not(.primary):hover { background:#333 }
+.quick>button:not(.primary),.copy button:not(.primary) { background:var(--raise); border:1px solid var(--line); color:var(--text); font-weight:500 }
+.quick>button:not(.primary):hover,.copy button:not(.primary):hover { background:var(--active) }
 .shelf .library { margin-top:24px }
 .shelf h2 { font-size:21px }
-.shelf select { background:#121211; border:none; font-size:13px }
+.shelf select { background:var(--base); border:none; font-size:13px }
 .shelf .tools { gap:4px; margin-bottom:12px }
 .shelf .tools button { padding:8px }
 .shelf .thumb { border:0 }
 .shelf .movie:hover .thumb { outline:1px solid var(--accent) }
 @media(max-width:890px) {
-  .dashboard { display:block }
-  .navigation { height:auto; position:static; display:grid; grid-template-columns:1fr auto; padding:10px 4%; align-items:center }
-  .navigation .brand,.profile { margin:0; padding:0; border:0 }
-  .navigation .brand img { width:34px }
-  .profile { grid-area:1/2 }
-  .profile svg,.profile span { display:none }
-  .navigation nav,.navigation .storage { grid-column:1/-1; display:flex; padding:8px 0 0 }
-  .navigation nav button { padding:10px 6px; justify-content:center; gap:5px; font-size:13px }
-  .storage small { margin-bottom:4px }
-  .storage br { display:none }
+  .dashboard { grid-template-columns:52px minmax(0,1fr) }
+  .navigation:not(.compact) { position:fixed; left:0; width:min(285px,90vw); z-index:12 }
+  .workspace { grid-column:2 }
+  .navShade { position:fixed; inset:0; z-index:11; background:#0009 }
   .shelf { padding:18px 4% }
   .shelfHeading { margin-bottom:14px; gap:0 }
   .shelfHeading h1 { font-size:21px }
@@ -74,9 +59,41 @@
   .quick>button { padding:10px 8px; font-size:13px; gap:5px }
 }
 @media(max-width:520px) {
-  .navigation nav svg,.quick>button svg { display:none }
+  .quick>button svg { display:none }
   .quick>button { flex:auto; justify-content:center }
   .shelfHeading button { padding:6px; font-size:13px }
+  .shelfHeading small { order:1; width:100%; margin-top:6px }
   .history button { padding:12px 0; gap:6px; font-size:13px }
   .thumb .length { font-size:10px; padding:3px; right:3px }
+}
+.navHead { display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; min-height:44px }
+.navHead button { color:var(--muted); padding:9px }
+.navigation nav a:last-child { margin-top:14px; border-top:1px solid var(--line) }
+.navigation nav small { margin-left:auto; color:var(--online) }
+.navScroll { display:flex; flex-direction:column; flex:1; min-height:110px; overflow:auto; scrollbar-width:thin }
+.navScroll>* { flex:none }
+.navVoice { margin:0 0 12px 38px }
+.navVoice .person { padding-right:12px }
+.navVoice .camera { max-height:136px }
+.dashboard:has(>.compact) { grid-template-columns:60px minmax(0,1fr) }
+.navigation.compact { padding:20px 6px }
+.compact :is(.brand,nav span,nav small,.profile .title,.profile svg,.voice button span) { display:none }
+.compact .navVoice { margin:4px 0 }
+.compact .navVoice .person { justify-content:center; padding:6px 0 }
+.compact .navVoice :is(.personName,.person svg,.camera) { display:none }
+.compact .profile { padding-inline:0 }
+.compact :is(.navHead,nav a,.profile) { justify-content:center; padding-inline:0 }
+.compact .voice { padding:5px 0 }
+.compact .callBar { flex-direction:column }
+.compact .callSignal { padding:3px 0; margin:0; font-size:11px; text-align:center }
+.compact .voice button { margin:auto }
+.compact .voice small { overflow-wrap:anywhere }
+.workspace { min-width:0 }
+.workspace>.settings,.workspace>p { padding:0 5% }
+.workspace .bar h1 { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; margin-right:auto }
+@media(max-width:890px) {
+  .dashboard:has(>.compact) { grid-template-columns:52px minmax(0,1fr) }
+  .navigation.compact { padding:10px 4px }
+  .workspace .roomLayout:not(:fullscreen) { padding:12px }
+  .workspace .stage { order:-1 }
 }

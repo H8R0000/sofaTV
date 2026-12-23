@@ -20,10 +20,8 @@ export function Storage({revision}:{revision:number}) {
   if (!disk) return <small>Данные о диске недоступны</small>
   const format=(bytes:number)=>(bytes/GiB).toLocaleString('ru',{maximumFractionDigits:1})
   const low=disk.free<30*GiB
-  return <div className={'storage'+(low?' low':'')}>
-    <HardDrive size={19}/><div>
-      <small>{low?'Мало места':'Диск сервера'}<b>Свободно {format(disk.free)} ГиБ <br/>из {format(disk.total)} ГиБ</b></small>
-      <progress aria-label="Занято на диске сервера" value={disk.total-disk.free} max={disk.total}/>
-    </div>
-  </div>
+  const total='Диск сервера · '+format(disk.total)+' ГиБ'
+  return <small className={'storage'+(low?' low':'')} title={total}>
+    <HardDrive size={16}/>{low?'Мало места ·':'Свободно'} {format(disk.free)} ГиБ
+  </small>
 }

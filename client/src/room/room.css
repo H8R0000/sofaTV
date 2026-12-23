@@ -17,39 +17,50 @@ header>.brand { margin-right:auto }
 .roomLayout:has(.dragging) iframe { pointer-events:none }
 .stage { grid-area:1/1; min-width:0; container-type:inline-size }
 .stage .movies { grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr)) }
-.roomPanel { grid-area:1/3; min-width:0; position:sticky; z-index:3; top:14px; height:clamp(466px,calc(100dvh - 138px),1050px); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) 1px var(--chat,200px) }
+.roomPanel { grid-area:1/3; min-width:0; position:sticky; z-index:3; top:0; height:max(466px,100dvh); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) 1px var(--chat,200px) }
 .peopleCard,.chatCard { padding:14px; min-width:0; min-height:0; background:var(--fill); border:1px solid var(--line); border-radius:3px }
 .peopleCard { overflow:auto; container-type:size }
+.roomDevices { display:contents }
+.roomPanel.chatOnly :is(.peopleCard,.splitter.chat) { display:none }
+.roomPanel.chatOnly .chatCard { grid-row:1/-1 }
 .chatCard { display:flex; flex-direction:column }
 .memberLine { display:flex; align-items:center; gap:3px }
-.memberLine .device { padding:8px; background:#ffffff08; border-radius:3px }
-.memberLine .device:hover { background:#ff799124 }
-.camera { display:block; width:100%; aspect-ratio:16/9; max-height:clamp(80px,calc(50cqh - 108px),320px); object-fit:contain; background:#141413; border-radius:0; margin-bottom:5px }
+.camera { display:block; width:100%; aspect-ratio:16/9; max-height:clamp(80px,calc(50cqh - 108px),320px); object-fit:contain; background:var(--base); border-radius:0; margin-bottom:5px }
 .camera.mirror { transform:scaleX(-1) }
-.roomPanel h2,.callState,.audioOptions label { display:flex; align-items:center; gap:9px }
+.roomPanel h2 { display:flex; align-items:center; gap:9px }
 .roomPanel h2 { font-size:17px; margin-bottom:14px }
 .roomPanel h2 svg,.chatLog strong { color:var(--accent) }
-.roomPanel h2 span,.callState button { margin-left:auto }
-.person { flex:1; min-width:0; padding:8px 4px; gap:6px; text-align:left }
+.roomPanel h2 span { margin-left:auto }
+.person { flex:1; min-width:0; padding:6px 9px; gap:10px; text-align:left; font-size:14px; font-weight:500; color:var(--text); border-radius:6px }
+.person svg { color:var(--muted) }
 .person:disabled { opacity:1; background:transparent }
 .personName { margin-right:auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
-.person small { font-size:12px }
-.avatar { display:grid; place-items:center; height:30px; width:30px; flex:none; border-radius:50%; color:#f1f0eb; background:#733747 }
-.member:nth-child(odd) .avatar { color:#abebdc; background:#20453e }
-.personName[aria-current] { color:#f1f0eb; font-size:16px; font-weight:800 }
-.member .person:has([aria-current]) .avatar { background:#733747; color:white; box-shadow:0 0 0 1px var(--accent) }
-.person[aria-expanded=true] svg:last-child { transform:rotate(180deg) }
-.audioOptions { background:#141413; padding:5px; border-radius:3px; margin:4px 0 }
-.audioOptions label { padding:9px; font-size:13px; font-variant-numeric:tabular-nums }
-.audioOptions input { min-width:0; flex:1 }
+.avatar { position:relative; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; flex:none; font-size:12px; font-weight:600; color:#abebdc; background:#20453e }
+.personName[aria-current] { color:var(--text) }
+.person:disabled .avatar { background-color:#633642; color:#ffd2da }
+.avatar .level::after { content:''; position:absolute; bottom:-1px; right:-1px; width:7px; height:7px; border-radius:50%; background:var(--online); border:2px solid var(--side) }
+.avatar .speaking { position:absolute; inset:-3px; border:2px solid var(--online); border-radius:50% }
+.avatar .speaking::after { display:none }
+.member:has(:popover-open) .person { background:var(--line); color:var(--text) }
+.member:has(:popover-open) .person svg { color:var(--accent) }
+.audioOptions {
+  --width:min(236px,calc(100vw - 20px));
+  position:fixed; inset:auto; margin:0; width:var(--width); padding:14px 16px;
+  left:clamp(10px,calc(var(--row-right) - var(--width)),calc(100vw - var(--width) - 10px));
+  color:var(--text); background:var(--raise); border:1px solid #ffffff1f; border-radius:10px;
+  box-shadow:0 10px 32px #0008; font:500 14px Plex,Arial,sans-serif;
+}
+.audioOptions label span { display:flex; justify-content:space-between; align-items:center }
+.audioOptions b { font-size:13px; font-variant-numeric:tabular-nums; color:var(--accent) }
+.audioOptions input { display:block; margin:10px 0 0; height:20px; accent-color:var(--accent) }
 .chatLog { margin:0 0 8px; border-top:1px solid var(--line); min-height:0; flex:1; overflow:auto; overflow-wrap:anywhere; font-size:15px }
 .chatLog p { margin:10px 0; line-height:1.45 }
 .chatLog strong { margin-right:5px }
-.roomPanel .linkForm { margin:0; background:#141413 }
+.roomPanel .linkForm { margin:0; background:var(--base) }
 .roomPanel .linkForm button { padding:10px }
 @media(min-width:981px) {
   .roomLayout { background:var(--fill); border-radius:3px }
-  .stage { padding:14px; background:#141413; border-radius:0; min-height:100% }
+  .stage { padding:14px; background:var(--base); border-radius:0; min-height:100% }
   .roomPanel .peopleCard { border:0; border-radius:3px }
   .roomPanel .chatCard { border:0; border-radius:3px }
   .stage .screen { border-radius:0 }
@@ -63,8 +74,14 @@ header>.brand { margin-right:auto }
   .camera { max-height:250px; object-fit:contain }
   .currentRoom { order:4; width:100% }
 }
-.voice { margin-top:12px; padding:6px; border-radius:3px; background:#ff79910c }
-.voice>button { color:#87e8bc; background:#49d6971a; border:1px solid #65d9ad30; width:100%; justify-content:center }
-.person .level { flex:none; height:9px; width:9px; border-radius:50%; background:#68637a; margin:0 4px }
-.person .speaking { background:#65d9ad; box-shadow:0 0 9px #65d9ad88 }
-.voice small { margin:6px }
+.voice { flex:none; padding:6px; border-radius:8px; background:var(--fill) }
+.callBar { display:flex; align-items:center; gap:5px }
+.callSignal { padding-left:9px; margin-right:auto; color:var(--online); font-size:13px; font-weight:500; font-variant-numeric:tabular-nums }
+.callSignal:empty { padding:0 }
+.voice button { justify-content:center; padding:0; min-height:36px; min-width:36px; border-radius:6px; font-size:13px }
+.voice button:enabled:hover { background:var(--line) }
+.voice .joinCall { flex:1; gap:7px; color:var(--online); background:#49d69718 }
+.voice .joinCall:disabled { background:none; color:var(--muted); opacity:1 }
+.voice .hangUp { color:var(--danger); background:#ff567323 }
+.voice .hangUp:hover { color:white; background:#bb384e }
+.voice small { margin:6px; color:var(--danger) }

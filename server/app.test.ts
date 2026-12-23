@@ -34,6 +34,65 @@ async function setup(t: TestContext, lan?:Parameters<typeof createApp>[1]) {
   return {app, dir, connect}
 }
 
+test('removal previews the whole selection and rechecks rooms before deleting media and history',async t=>{
+  const {connect,dir,app}=await setup(t)
+  const a=await connect()
+  await mkdir(join(dir,'first.mp4.hls'))
+  await writeFile(join(dir,'first.mp4.hls','master.m3u8'),'list')
+  await writeFile(join(dir,'first.mp4.hls','v-0.m4s'),'part')
+  await writeFile(join(dir,'first.mp4.ru.vtt'),'abc')
+  await writeFile(join(dir,'second.mp4'),'12')
+  await writeFile(join(dir,'other.mp4'),'keep')
+  const refreshed=a.next()
+  a.send({type:'refresh'})
+  const ids=(await refreshed).movies.filter(m=>m.title!=='other').map(m=>m.id)
+  const request=(method:'POST'|'DELETE',payload:object)=>app.inject({method,url:'/video/removal',headers,payload})
+  assert.equal((await request('POST',{ids:[...ids,'../other.mp4']})).statusCode,409)
+  const preview=await request('POST',{ids})
+  assert.equal(preview.statusCode,200)
+  const {bytes,version}=preview.json()
+  assert.equal(bytes,23)
+  assert.equal((await request('DELETE',{ids,version:'old'})).statusCode,409)
+  const playing=a.next()
+  a.send({type:'select',id:ids[1]})
+  assert.equal((await playing).current,ids[1])
+  const seek=a.next()
+  a.send({type:'seek',id:ids[1],position:42})
+  await seek
+  assert.equal((await request('DELETE',{ids,version})).statusCode,409)
+  assert.equal(await readFile(join(dir,'first.mp4'),'utf8'),'0123456789')
+  const closed=a.next()
+  a.send({type:'select',id:null})
+  await closed
+  const updated=a.next()
+  assert.equal((await request('DELETE',{ids,version})).statusCode,200)
+  assert.deepEqual((await updated).movies.map(m=>m.title),['other'])
+  for (const name of ['first.mp4','second.mp4','first.mp4.ru.vtt','first.mp4.hls'])
+    await assert.rejects(readFile(join(dir,name)),{code:'ENOENT'})
+  assert.deepEqual(JSON.parse(await readFile(join(dir,'.sofatv-history.json'),'utf8')),[])
+})
+
+test('a foreign file added to HLS after preview protects the entire selection',async t=>{
+  const {connect,dir,app}=await setup(t)
+  const a=await connect()
+  const hls=join(dir,'second.mp4.hls')
+  await mkdir(hls)
+  await writeFile(join(hls,'master.m3u8'),'list')
+  await writeFile(join(dir,'second.mp4'),'12')
+  const refreshed=a.next()
+  a.send({type:'refresh'})
+  const ids=(await refreshed).movies.map(m=>m.id)
+  const url='/video/removal'
+  const preview=await app.inject({method:'POST',url,headers,payload:{ids}})
+  assert.equal(preview.statusCode,200)
+  await writeFile(join(hls,'notes.txt'),'keep')
+  const result=await app.inject({method:'DELETE',url,headers,payload:{ids,version:preview.json().version}})
+  assert.equal(result.statusCode,409)
+  assert.equal(await readFile(join(hls,'notes.txt'),'utf8'),'keep')
+  assert.equal(await readFile(join(dir,'first.mp4'),'utf8'),'0123456789')
+  assert.equal(await readFile(join(dir,'second.mp4'),'utf8'),'12')
+})
+
 test('lobby imports nested MP4 and lists unprepared MKV without serving it',async t=>{
   const {connect,dir,app}=await setup(t)
   const a=await connect(headers,'')
@@ -224,6 +283,49 @@ test('equal controls, distinct animal names and chat attribution',{timeout:3000}
   }
 })
 
+test('browsing keeps the call but only active players buffer and keep playback running',{timeout:3000},async t=>{
+  const {connect}=await setup(t)
+  const a=await connect(), b=await connect()
+  const id=a.snapshot.movies[0].id
+  async function change(client:typeof a,msg:object) {
+    const replies=Promise.all([a.next(),b.next()])
+    client.send(msg)
+    return (await replies)[1]
+  }
+  await change(a,{type:'select',id})
+  await change(a,{type:'voice',enabled:true})
+  await change(b,{type:'voice',enabled:true})
+  await change(b,{type:'viewing',enabled:false})
+  const {preparing}=await change(a,{type:'prepare',id})
+  const started=await change(a,{type:'ready',id,token:preparing})
+  assert.equal(started.state.playing,true)
+  const paused=await change(a,{type:'viewing',enabled:false})
+  assert.equal(paused.state.playing,false)
+  assert.equal(paused.voice.length,2)
+  assert.equal(paused.current,id)
+})
+
+test('a catalog connection does not hold up the player or prevent pause on disconnect',{timeout:3000},async t=>{
+  const {connect,app}=await setup(t)
+  const catalog=await connect(headers,'main&viewing=0')
+  const joined=catalog.next()
+  const player=await connect()
+  assert.equal((await joined).viewers,2)
+  const id=player.snapshot.movies[0].id
+  async function change(msg:object) {
+    const reply=catalog.next()
+    player.send(msg)
+    return await reply
+  }
+  await change({type:'select',id})
+  const {preparing}=await change({type:'prepare',id})
+  assert.equal((await change({type:'ready',id,token:preparing})).state.playing,true)
+  const paused=catalog.next()
+  const [,playerSocket]=app.websocketServer.clients
+  playerSocket.terminate()
+  assert.equal((await paused).state.playing,false)
+})
+
 test('MP4 starts once both players are ready and ignores stale acknowledgements',{timeout:3000},async t=>{
   const {connect}=await setup(t)
   const a=await connect(), b=await connect()
@@ -267,7 +369,48 @@ test('voice is opt-in for two peers and signaling stays between them',{timeout:4
   a.send(offer)
   assert.deepEqual(await reply,{type:'signal',from:a.snapshot.self,data:offer.data})
   assert.deepEqual((await change(c,false)).voice,joined.voice)
-  assert.deepEqual((await change(a,false)).voice,[])
+  assert.deepEqual((await change(a,false)).voice,[b.snapshot.self])
+  assert.deepEqual((await change(c,true)).voice,[b.snapshot.self,c.snapshot.self])
+})
+
+test('one person can join, stay after a disconnect and leave independently',{timeout:3000},async t=>{
+  const {connect,app}=await setup(t)
+  const a=await connect()
+  assert.deepEqual(a.snapshot.voice,[])
+  const solo=a.next()
+  a.send({type:'voice',enabled:true})
+  assert.deepEqual((await solo).voice,[a.snapshot.self])
+  const b=await connect()
+  assert.deepEqual(b.snapshot.voice,[a.snapshot.self])
+  const pair=a.next()
+  b.send({type:'voice',enabled:true})
+  assert.equal((await pair).voice.length,2)
+  const left=a.next()
+  const [,socket]=app.websocketServer.clients
+  socket.terminate()
+  assert.deepEqual((await left).voice,[a.snapshot.self])
+  const empty=a.next()
+  a.send({type:'voice',enabled:false})
+  assert.deepEqual((await empty).voice,[])
+})
+
+test('avatar is shared with the room and chat, invalid choices are ignored',async t=>{
+  const {connect}=await setup(t)
+  const a=await connect()
+  const b=await connect()
+  async function change(input:object) {
+    const reply=b.next()
+    a.send(input)
+    return await reply
+  }
+  const state=await change({type:'name',name:'Alex',avatar:7})
+  assert.equal(state.avatars?.[0],7)
+  for (const avatar of [8,-1,1.5,'1',null]) {
+    assert.equal((await change({type:'name',name:'Alex',avatar})).avatars?.[0],7)
+  }
+  const chat=await change({type:'chat',text:'Hi',avatar:0})
+  assert.equal(chat.chat[0].avatar,7)
+  assert.equal((await change({type:'name',name:'Alex',avatar:0})).avatars?.[0],0)
 })
 
 test('room reports server time and names of connected viewers',async t=>{

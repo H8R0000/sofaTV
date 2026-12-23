@@ -8,6 +8,7 @@ export class Room {
   current:string|null=null
   state=initial
   members=new Map<object,string>()
+  watching=new Set<string>()
   pending:{token:string, waiting:Set<string>, timer:NodeJS.Timeout}|null=null
   cancelStart() {
     if (this.pending) clearTimeout(this.pending.timer)
