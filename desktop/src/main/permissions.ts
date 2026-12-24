@@ -1,18 +1,19 @@
+import type { Preferences } from './preferences.ts'
 import { BrowserWindow, desktopCapturer, dialog, type Session, type Streams } from 'electron'
 import { join } from 'node:path'
 import { grants, saveGrants, streams, trusted, type Device } from './media.ts'
 
-export function setupMedia(session: Session, file: string) {
+export function setupMedia(session: Session, file: string, settings:Preferences) {
   let active: BrowserWindow | undefined
   let origin = ''
   let prompting = false
   let approved: Device[] = []
 
-  async function edit(viewer: BrowserWindow, requested: Device[]) {
-    if (viewer !== active || prompting) return false
+  async function edit(viewer: BrowserWindow, requested: Device[], application=false) {
+    if ((!application && viewer !== active) || prompting) return false
     prompting = true
     try {
-      const next = await deviceDialog(viewer, origin, approved, requested)
+      const next = await deviceDialog(viewer, viewer===active?origin:'', approved, requested,settings,application)
       if (!next || viewer !== active) return false
       const revoked = approved.some(device => !next.includes(device))
       saveGrants(file, origin, next)
@@ -20,7 +21,7 @@ export function setupMedia(session: Session, file: string) {
       if (revoked) viewer.reload()
       return true
     } catch {
-      if (viewer === active) dialog.showErrorBox('sofaTV', 'Не удалось изменить разрешения.')
+      if (!viewer.isDestroyed()) dialog.showErrorBox('sofaTV', 'Не удалось сохранить настройки.')
       return false
     } finally {
       prompting = false
@@ -63,7 +64,7 @@ export function setupMedia(session: Session, file: string) {
   })
 
   return {
-    settings: (viewer: BrowserWindow) => edit(viewer, []),
+    settings: (viewer: BrowserWindow,application=false) => edit(viewer, [],application),
     activate(viewer: BrowserWindow, server: string) {
       active = viewer
       origin = server
@@ -76,10 +77,10 @@ export function setupMedia(session: Session, file: string) {
   }
 }
 
-async function deviceDialog(parent: BrowserWindow, origin: string, approved: Device[], requested: Device[]) {
+async function deviceDialog(parent: BrowserWindow, origin: string, approved: Device[], requested: Device[],settings:Preferences,application:boolean) {
   const window = new BrowserWindow({
     parent, modal: true, show: false, frame: false, resizable: false, transparent: true,
-    width: 456, height: requested.length ? 300 : 402,
+    width: 456, height: requested.length ? 300 : 436,
     webPreferences: {
       sandbox: true, contextIsolation: true, nodeIntegration: false,
       preload: join(import.meta.dirname, '../windows/devices/preload.cjs')
@@ -88,19 +89,30 @@ async function deviceDialog(parent: BrowserWindow, origin: string, approved: Dev
   const contents = window.webContents
   contents.setWindowOpenHandler(() => ({ action: 'deny' }))
   contents.on('will-navigate', event => event.preventDefault())
-  const result = new Promise<Device[] | null>(resolve => {
+  const result = new Promise<Device[] | null>((resolve,reject) => {
     window.once('closed', () => resolve(null))
-    contents.ipc.once('confirm', (_, audio: boolean, video: boolean) => {
+    contents.ipc.once('confirm', (_, audio: boolean, video: boolean,login:boolean,tray:boolean) => {
+      if (!requested.length && typeof login==='boolean' && typeof tray==='boolean') {
+        try {
+          const current=settings.get()
+          if (login!==current.login || tray!==current.tray) settings.save(login,tray)
+        } catch (error) {
+          reject(error)
+          window.destroy()
+          return
+        }
+      }
       const selected: Device[] = []
       if (audio === true) selected.push('audio')
       if (video === true) selected.push('video')
-      resolve(requested.length ? [...approved, ...requested] : selected)
+      resolve(!origin ? null : requested.length ? [...approved, ...requested] :
+        selected.length===approved.length && selected.every(d=>approved.includes(d)) ? null : selected)
       window.destroy()
     })
   })
   try {
     await window.loadFile(join(import.meta.dirname, '../windows/devices/index.html'))
-    contents.send('devices', origin, approved, requested)
+    contents.send('devices', origin, approved, requested,settings.get(),application)
     window.show()
     return result
   } catch (error) {

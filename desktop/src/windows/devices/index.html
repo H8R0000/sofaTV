@@ -23,6 +23,10 @@
     #close { margin-left: auto; padding: 5px; background: transparent; -webkit-app-region: no-drag }
     #close svg { display: block; stroke: #c0b5cd; width: 20px; height: 20px }
     #confirm { background: #ff7999; color: #280f20 }
+    nav { margin:22px 0 12px; display:flex; gap:6px }
+    nav[hidden] { display:none }
+    nav button { padding:9px 13px; background:transparent; color:#c0b5cd }
+    nav button[aria-pressed=true] { background:#463450; color:#ff99b2 }
     button:hover { filter: brightness(1.15) }
     :focus-visible { outline: 2px solid #bcabff; outline-offset: 3px }
     section { margin-top: 16px; background: #302740; border-radius: 14px }
@@ -40,10 +44,18 @@
       <button id="close" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18L18 6"/></svg></button>
     </header>
     <h1>Микрофон и камера</h1>
+    <nav hidden>
+      <button id="appTab">Приложение</button>
+      <button id="devicesTab">Микрофон и камера</button>
+    </nav>
     <div id="server" dir="ltr"></div>
-    <section hidden>
+    <section id="devices" hidden>
       <label><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>Микрофон<input type="checkbox" role="switch" id="audio"></label>
       <label><svg viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-4v12l-6-4"/></svg>Камера<input type="checkbox" role="switch" id="video"></label>
+    </section>
+    <section id="application" hidden>
+      <label>Запускать при входе в Windows<input type="checkbox" role="switch" id="login"></label>
+      <label>При закрытии скрывать в трей<input type="checkbox" role="switch" id="tray"></label>
     </section>
     <p role="status"></p>
     <footer><button id="cancel">Отмена</button><button id="confirm">Разрешить</button></footer>

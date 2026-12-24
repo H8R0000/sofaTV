@@ -1,6 +1,8 @@
 import { ipcRenderer } from 'electron'
 
-ipcRenderer.once('devices', (_, origin: string, approved: string[], requested: string[]) => {
+ipcRenderer.once('devices', (_, origin: string, approved: string[], requested: string[], settings:{login:boolean,tray:boolean}, application:boolean) => {
+  const login=document.querySelector<HTMLInputElement>('#login')!
+  const tray=document.querySelector<HTMLInputElement>('#tray')!
   const audio = document.querySelector<HTMLInputElement>('#audio')!
   const video = document.querySelector<HTMLInputElement>('#video')!
   const confirm = document.querySelector<HTMLButtonElement>('#confirm')!
@@ -15,20 +17,35 @@ ipcRenderer.once('devices', (_, origin: string, approved: string[], requested: s
     heading.prepend(icon)
     hint.textContent = 'sofaTV запомнит разрешение для этого сервера.'
   } else {
-    document.querySelector('section')!.hidden = false
+    document.title='sofaTV · Настройки'
+    document.querySelector('h1')!.style.display='none'
+    document.querySelector('nav')!.hidden=false
+    const appTab=document.querySelector<HTMLButtonElement>('#appTab')!
+    const devicesTab=document.querySelector<HTMLButtonElement>('#devicesTab')!
+    devicesTab.hidden=!origin
+    login.checked=settings.login
+    tray.checked=settings.tray
+    appTab.onclick=()=>{application=true;update()}
+    devicesTab.onclick=()=>{application=false;update()}
     confirm.textContent = 'Сохранить'
     audio.checked = approved.includes('audio')
     video.checked = approved.includes('video')
     function update() {
+      appTab.setAttribute('aria-pressed',String(application))
+      devicesTab.setAttribute('aria-pressed',String(!application))
+      document.getElementById('application')!.hidden=!application
+      document.getElementById('devices')!.hidden=application
+      document.getElementById('server')!.hidden=application
       const revoked = [audio, video].some(input => approved.includes(input.id) && !input.checked)
       hint.textContent = revoked
         ? 'При сохранении страница перезагрузится и текущий звонок завершится.'
+        : application ? (tray.checked?'В трее звонок, камера и показ экрана продолжают работать.':'')
         : 'Если доступ выключен, sofaTV спросит снова.'
     }
-    audio.onchange = video.onchange = update
+    tray.onchange = audio.onchange = video.onchange = update
     update()
   }
-  confirm.onclick = () => ipcRenderer.send('confirm', audio.checked, video.checked)
+  confirm.onclick = () => ipcRenderer.send('confirm', audio.checked, video.checked,login.checked,tray.checked)
   document.querySelector<HTMLButtonElement>('#close')!.onclick = () => window.close()
   document.querySelector<HTMLButtonElement>('#cancel')!.onclick = () => window.close()
   window.onkeydown = event => { if (event.key === 'Escape') window.close() }

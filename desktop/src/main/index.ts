@@ -1,4 +1,5 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, session } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, session, Tray } from 'electron'
+import { preferences, shouldHide } from './preferences.ts'
 import { join } from 'node:path'
 import { address, connect, startup } from './server.ts'
 import { setupMedia } from './permissions.ts'
@@ -6,22 +7,74 @@ import { setupUpdates } from './update-window.ts'
 
 const webPreferences = { sandbox: true, contextIsolation: true, nodeIntegration: false }
 
-app.whenReady().then(start)
+if (!app.requestSingleInstanceLock()) app.quit()
+else app.whenReady().then(start)
 
 async function start() {
   app.setAppUserModelId('app.sofatv.desktop')
   Menu.setApplicationMenu(null)
-  const media = setupMedia(session.defaultSession, join(app.getPath('userData'), 'permissions.json'))
+  const installed=app.isPackaged && process.platform==='win32'
+  const loginName='sofaTV Desktop'
+  function register(enabled:boolean) {
+    if (installed) app.setLoginItemSettings({name:loginName,openAtLogin:enabled,enabled,args:['--tray']})
+  }
+  const settings=preferences(join(app.getPath('userData'),installed?'preferences.json':'preferences-dev.json'),register)
+  if (installed && settings.get().login && !app.getLoginItemSettings().launchItems.some(item=>item.name===loginName)) {
+    register(true)
+  }
+  const media = setupMedia(session.defaultSession, join(app.getPath('userData'), 'permissions.json'),settings)
+  let quitting=false
+  let hidden=installed && process.argv.includes('--tray')
+  let tray:Tray|undefined
+  app.on('before-quit',()=>{quitting=true})
+  app.on('will-quit',()=>tray?.destroy())
 
   const file = join(app.getPath('userData'), 'server.txt')
   const launcher = new BrowserWindow({
-    width: 500, height: 360, resizable: false, backgroundColor: '#171620',
+    width: 500, height: 360, show:false, resizable: false, backgroundColor: '#171620',
     webPreferences: { ...webPreferences, preload: join(import.meta.dirname, '../windows/launcher/preload.cjs') }
   })
   launcher.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   launcher.webContents.on('will-navigate', event => event.preventDefault())
-  launcher.on('closed', () => app.quit())
+  launcher.on('closed', () => {if (!quitting) app.quit()})
   let currentViewer: BrowserWindow | undefined
+  function restore() {
+    hidden=false
+    const window=currentViewer ?? launcher
+    if (window.isMinimized()) window.restore()
+    window.show()
+    window.focus()
+  }
+  function handleClose(window:BrowserWindow) {
+    window.on('query-session-end',()=>{quitting=true})
+    window.on('close',event=>{
+      if (!shouldHide(settings.get().tray,!!tray,quitting)) return
+      event.preventDefault()
+      hidden=true
+      window.hide()
+    })
+  }
+  app.on('second-instance',restore)
+  handleClose(launcher)
+  try {
+    tray=new Tray(await app.getFileIcon(process.execPath,{size:'small'}))
+    tray.setToolTip('sofaTV')
+    tray.on('click',restore)
+    tray.setContextMenu(Menu.buildFromTemplate([
+      {label:'Открыть',click:restore},
+      {label:'Настройки',click:()=>{
+        restore()
+        void media.settings(currentViewer ?? launcher,true)
+      }},
+      {type:'separator'},
+      {label:'Выйти',click:()=>app.quit()}
+    ]))
+  } catch {
+    hidden=false
+    tray?.destroy()
+    tray=undefined
+  }
+  if (!hidden) launcher.show()
   let available: string | undefined
   const openUpdates = setupUpdates(version => {
     if (version === available) return
@@ -59,7 +112,10 @@ async function start() {
       }]
     }, {
       label: 'Настройки',
-      submenu: [{ label: 'Микрофон и камера', click: () => media.settings(viewer) }]
+      submenu: [
+        { label: 'Приложение', click: () => media.settings(viewer,true) },
+        { label: 'Микрофон и камера', click: () => media.settings(viewer) }
+      ]
     }, {
       label: available ? 'Обновление ' + available : 'Обновления',
       submenu: [{ label: 'Обновления sofaTV', click: openUpdates }]
@@ -100,13 +156,14 @@ async function start() {
     }
     media.activate(viewer, address(value)!)
     currentViewer = viewer
+    handleClose(viewer)
     setMenu(viewer)
     viewer.on('closed', () => {
       currentViewer = undefined
       if (!launcher.isDestroyed() && !launcher.isVisible()) launcher.destroy()
     })
     launcher.hide()
-    viewer.show()
+    if (!hidden) viewer.show()
     if (result === 'unsaved') {
       void dialog.showMessageBox(viewer, { type: 'warning', message: 'Не удалось сохранить адрес сервера.' })
     }

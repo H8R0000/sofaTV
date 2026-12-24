@@ -19,7 +19,7 @@ A self-hosted video room with synchronized playback, text chat, and video calls 
 Requires Git and Node.js 24+. MKV processing requires FFmpeg and ffprobe and removes the server-side MKV after verification. On Windows PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
-git clone --branch v0.10.0 https://github.com/H8R0000/sofaTV.git
+git clone --branch v0.10.1 https://github.com/H8R0000/sofaTV.git
 cd sofaTV
 npm ci
 npm run build
@@ -32,7 +32,9 @@ Open [sofaTV](http://127.0.0.1:3210/) on the server. Keep the `media/` directory
 
 ## sofaTV Desktop для Windows
 
-Для Windows x64 скачайте и запустите [sofaTV-Setup.exe](https://github.com/H8R0000/sofaTV/releases/download/v0.10.0/sofaTV-Setup.exe). Установка для текущего пользователя создаёт ярлыки на рабочем столе и в меню «Пуск». Node.js на компьютере зрителя не требуется. Для доступа через Tailscale подключите его отдельно. При первом запуске введите HTTPS-адрес сервера. Сменить сервер можно через меню «Сервер» или Ctrl+Shift+S.
+Для Windows x64 скачайте и запустите [sofaTV-Setup.exe](https://github.com/H8R0000/sofaTV/releases/download/v0.10.1/sofaTV-Setup.exe). Установка для текущего пользователя создаёт ярлыки на рабочем столе и в меню «Пуск». Node.js на компьютере зрителя не требуется. Для доступа через Tailscale подключите его отдельно. При первом запуске введите HTTPS-адрес сервера. Сменить сервер можно через меню «Сервер» или Ctrl+Shift+S.
+
+В «Настройки» → «Приложение» можно отключить [автозапуск и скрытие в трей](docs/PRODUCT.md#автозапуск-и-трей). Чтобы завершить работу, нажмите правой кнопкой на значок sofaTV в трее и выберите «Выйти».
 
 Если sofaTV Desktop уже установлена, закройте её и проверьте версии и папку. Выберите «Обновить» или «Переустановить», если версии совпадают. Мастер удалит прежнюю версию и сохранит профиль. Отменить установку можно до подтверждения.
 

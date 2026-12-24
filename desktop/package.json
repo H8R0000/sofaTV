@@ -1,7 +1,7 @@
 {
   "name": "sofatv-desktop",
   "productName": "sofaTV Desktop",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "author": "sofaTV",
   "description": "Совместный просмотр видео в sofaTV",
   "private": true,

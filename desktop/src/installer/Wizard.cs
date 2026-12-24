@@ -79,7 +79,7 @@ sealed class Wizard {
             return;
         }
         if (appRunning) {
-            Find<TextBlock>("Description").Text = "Закройте sofaTV и нажмите «" + Action + "» ещё раз.";
+            Find<TextBlock>("Description").Text = "Закройте sofaTV через «Выйти» в трее или крестиком в старой версии. Повторите попытку.";
             return;
         }
         Busy = true;

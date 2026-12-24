@@ -13,7 +13,7 @@ const files = listPackage(archive).map(path => path.replaceAll('\\', '/').slice(
 const manifest = JSON.parse(extractFile(archive, 'package.json').toString())
 assert.equal(manifest.main, 'dist/main/index.js')
 assert.ok(files.includes(manifest.main))
-for (const name of ['media.js', 'server.js', 'permissions.js', 'updates.js', 'update-window.js']) {
+for (const name of ['media.js', 'server.js', 'permissions.js', 'preferences.js', 'updates.js', 'update-window.js']) {
   assert.ok(files.includes('dist/main/' + name), name)
 }
 assert.ok(files.includes('node_modules/electron-updater/out/main.js'))
