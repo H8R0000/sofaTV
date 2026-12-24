@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'">
+  <title>Обновления sofaTV</title>
+  <style>
+    @font-face { font-family: Plex; src: url(../../assets/fonts/plex400.ttf) }
+    @font-face { font-family: Plex; font-weight: 600; src: url(../../assets/fonts/plex600.ttf) }
+    body { margin: 0; padding: 24px 28px; background: radial-gradient(ellipse at 0 0, #402842, transparent 70%), #201b2d; color: #fff7fd; font: 15px Plex, sans-serif }
+    header, footer { display: flex; gap: 12px; align-items: center }
+    header { font-size: 21px; font-weight: 600 }
+    #version { margin-left: auto; font-size: 15px; color: #d7c6f4 }
+    h1 { margin: 19px 0 4px; font-size: 19px }
+    p { margin: 0; height: 48px; color: #c0b5cd }
+    progress { display: block; width: 100%; margin: 8px 0; accent-color: #ff7999 }
+    footer { justify-content: flex-end; margin-top: 12px }
+    button { padding: 10px 18px; border: 0; border-radius: 12px; background: #372d48; color: inherit; font: 600 15px Plex, sans-serif; cursor: pointer }
+    #action { color: #280f20; background: #ff7999 }
+    button:hover { filter: brightness(1.13) }
+  </style>
+</head>
+<body>
+  <header><img src="../../assets/owl44.svg" width="38" alt="">sofaTV Desktop<span id="version"></span></header>
+  <h1 role="status">Проверяем обновления…</h1>
+  <p></p>
+  <footer><button id="close">Закрыть</button><button id="action" hidden></button></footer>
+</body>
+</html>

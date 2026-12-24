@@ -1,6 +1,6 @@
 {
   "name": "sofatv",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -12,7 +12,10 @@
     "preview": "npm run build && node server/preview.ts",
     "lan": "npm run build && node server/index.ts --lan",
     "tailscale": "npm run build && node server/index.ts --tailscale",
-    "test": "node --test \"client/src/**/*.test.ts\" \"shared/**/*.test.ts\" \"server/**/*.test.ts\"",
+    "desktop": "npm --prefix desktop start",
+    "desktop:setup": "npm --prefix desktop run setup",
+    "desktop:personal": "set SOFATV_PERSONAL=1&& npm run desktop:setup",
+    "test": "node --test \"desktop/src/**/*.test.ts\" \"client/src/**/*.test.ts\" \"shared/**/*.test.ts\" \"server/**/*.test.ts\"",
     "build": "tsc --noEmit && vite build client"
   },
   "dependencies": {

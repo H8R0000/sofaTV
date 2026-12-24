@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { screenChannels, sendScreen } from './screen.ts'
+import { cancelledCapture, screenChannels, sendScreen } from './screen.ts'
+
+test('отмена выбора в Electron и браузере не скрывает другие ошибки захвата',()=>{
+  assert.equal(cancelledCapture(new DOMException('','NotAllowedError')),true)
+  assert.equal(cancelledCapture(new DOMException('Invalid capture constraints','AbortError')),true)
+  assert.equal(cancelledCapture(new DOMException('Source lost','AbortError')),false)
+  assert.equal(cancelledCapture(new DOMException('','NotReadableError')),false)
+})
 
 test('screen uses dedicated senders, supports silent sources and detaches both tracks',async()=>{
   const sent:unknown[]=[]

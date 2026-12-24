@@ -1,3 +1,9 @@
+export function cancelledCapture(error:unknown) {
+  // Electron 45 reports callback(null) from the display picker as AbortError.
+  return error instanceof DOMException && (error.name==='NotAllowedError' ||
+    (error.name==='AbortError' && error.message==='Invalid capture constraints'))
+}
+
 // Both peers negotiate microphone and camera first, then screen video and audio.
 export function screenChannels(all:RTCRtpTransceiver[]) {
   const video=all.filter(t=>t.receiver.track.kind==='video')[1]

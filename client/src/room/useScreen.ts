@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { sendScreen, type ScreenChannels } from './screen.ts'
+import { cancelledCapture, sendScreen, type ScreenChannels } from './screen.ts'
 
 function release(stream:MediaStream|null) {
   stream?.getTracks().forEach(track=>track.stop())
@@ -47,7 +47,7 @@ export function useScreen(joined:boolean,local:boolean,occupied:boolean,channels
       setCapture(stream)
       send({type:'screen',enabled:true})
     } catch (error) {
-      if (token===request.current && !(error instanceof DOMException && error.name==='NotAllowedError'))
+      if (token===request.current && !cancelledCapture(error))
         setError('Не удалось начать показ')
     } finally {
       if (token===request.current) setChoosing(false)

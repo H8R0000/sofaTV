@@ -19,7 +19,7 @@ A self-hosted video room with synchronized playback, text chat, and video calls 
 Requires Git and Node.js 24+. MKV processing requires FFmpeg and ffprobe and removes the server-side MKV after verification. On Windows PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
-git clone --branch v0.9.0 https://github.com/H8R0000/sofaTV.git
+git clone --branch v0.9.1 https://github.com/H8R0000/sofaTV.git
 cd sofaTV
 npm ci
 npm run build
@@ -27,6 +27,38 @@ npm start
 ```
 
 Open [sofaTV](http://127.0.0.1:3210/) on the server. Keep the `media/` directory when updating. It stores videos, watch history, and rooms.
+
+## sofaTV Desktop для Windows
+
+Для Windows x64 скачайте и запустите [sofaTV-Setup.exe](https://github.com/H8R0000/sofaTV/releases/download/v0.9.1/sofaTV-Setup.exe). Установка для текущего пользователя создаёт ярлыки на рабочем столе и в меню «Пуск». Node.js на компьютере зрителя не требуется. Для доступа через Tailscale подключите его отдельно. При первом запуске введите HTTPS-адрес сервера. Сменить сервер можно через меню «Сервер» или Ctrl+Shift+S.
+
+Если sofaTV Desktop уже установлена, проверьте версии и папку, затем нажмите «Заменить». Мастер сам удалит прежнюю версию и сохранит профиль. Отменить установку можно до подтверждения. Во время замены файлов дождитесь завершения.
+
+### Запуск из исходников и сборка установщика
+
+После корневого `npm.cmd ci` выполните из корня проекта в PowerShell
+
+```powershell
+npm.cmd --prefix desktop ci
+npm.cmd run desktop
+```
+
+Для следующих запусков достаточно второй команды. При первом запуске Electron скачивает свои бинарные файлы.
+
+Чтобы заранее заполнить поле первого запуска, запишите HTTPS-адрес одной строкой в `.local-bin/desktop-server.txt` в корне проекта. Файл остаётся вне Git. Сохранённый выбор имеет приоритет. [Проверка подключения, звонка и показа экрана](docs/PRODUCT.md#sofatv-desktop-для-windows).
+
+| Команда из корня | Установщик Windows x64 |
+|---|---|
+| `npm.cmd run desktop:setup` | `desktop/release/public/sofaTV-Setup.exe` без адреса |
+| `npm.cmd run desktop:personal` | `desktop/release/sofaTV-Setup.exe` с адресом из локального файла |
+
+Персональный установщик содержит адрес сервера в открытом виде. Для публичного распространения используйте сборку без адреса. Обе команды выполняют проверку состава пакета без публикации.
+
+### Обновления Desktop
+
+При запуске установленное приложение проверяет GitHub Releases. Откройте «Обновления» в окне подключения или меню приложения. Кнопка «Обновить» запускает загрузку. Пока она идёт, можно нажать «Отменить загрузку» или закрыть окно. После проверки файла приложение завершит звонок и откроет мастер установки. При запуске из исходников установка отключена.
+
+Для нового выпуска увеличьте версию `desktop/package.json` и обновите lock-файл. Выполните `npm.cmd run desktop:setup`. В стабильный релиз GitHub с тегом `vX.Y.Z`, совпадающим с версией Desktop, вложите **оба файла из одной сборки** в `desktop/release/public/` — `sofaTV-Setup.exe` и `latest.yml`. Релизы только с веб-версией можно выпускать отдельно. [Проверка обновлений](docs/PRODUCT.md#обновления-desktop).
 
 ## Network access
 

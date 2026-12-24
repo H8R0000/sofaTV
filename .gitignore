@@ -9,6 +9,7 @@
 node_modules/
 .local-bin/
 dist/
+/desktop/release/
 coverage/
 *.tsbuildinfo
 *.log
