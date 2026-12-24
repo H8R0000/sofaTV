@@ -1,7 +1,7 @@
 {
   "name": "sofatv-desktop",
   "productName": "sofaTV Desktop",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "author": "sofaTV",
   "description": "Совместный просмотр видео в sofaTV",
   "private": true,
@@ -10,7 +10,7 @@
   "scripts": {
     "build": "tsc -p . && node scripts/copy-assets.mjs",
     "start": "npm run build && set ELECTRON_RUN_AS_NODE=&& electron .",
-    "setup": "npm run build && electron-builder --config scripts/builder.cjs --win nsis --x64 --publish never && node scripts/check-package.mjs"
+    "setup": "npm run build && node scripts/build-installer.cjs && electron-builder --config scripts/builder.cjs --win nsis --x64 --publish never && node scripts/check-package.mjs"
   },
   "devDependencies": {
     "electron": "45.8.2",

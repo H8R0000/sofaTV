@@ -2,52 +2,57 @@
   StrCpy $isForceCurrentInstall "1"
 !macroend
 
-!macro customPageAfterChangeDir
-  Var previousVersion
-  Page custom sofaConfirm
-
-  Function sofaConfirm
-    ReadRegStr $previousVersion HKCU "${UNINSTALL_REGISTRY_KEY}" "DisplayVersion"
-    nsDialogs::Create 1018
-    Pop $0
-    ${If} $0 == error
+!macro customInit
+  Var /GLOBAL wizardHandle
+  ${IfNot} ${Silent}
+    InitPluginsDir
+    File "/oname=$PLUGINSDIR\Wizard.exe" "${PROJECT_DIR}\dist\installer\Wizard.exe"
+    File "/oname=$PLUGINSDIR\plex400.ttf" "${PROJECT_DIR}\dist\installer\plex400.ttf"
+    File "/oname=$PLUGINSDIR\plex600.ttf" "${PROJECT_DIR}\dist\installer\plex600.ttf"
+    File "/oname=$PLUGINSDIR\plex-OFL.txt" "${PROJECT_DIR}\dist\installer\plex-OFL.txt"
+    ReadRegStr $R1 HKCU "${UNINSTALL_REGISTRY_KEY}" "DisplayVersion"
+    System::Call 'kernel32::GetCurrentProcessId() i.r0'
+    ${StdUtils.ExecShellWaitEx} $R2 $wizardHandle "$PLUGINSDIR\Wizard.exe" "open" '$0 "${VERSION}" "$R1" "$INSTDIR" ${APP_64_UNPACKED_SIZE}'
+    ${If} $R2 != "ok"
+      MessageBox MB_ICONSTOP "Не удалось открыть мастер установки sofaTV."
+      SetErrorLevel 2
       Quit
     ${EndIf}
-    GetDlgItem $1 $HWNDPARENT 1
-    ${If} $previousVersion == ""
-      !insertmacro MUI_HEADER_TEXT "Установка sofaTV Desktop ${VERSION}" "Для текущего пользователя Windows"
-      ${NSD_CreateLabel} 0 6u 100% 30u "Все файлы уже в установщике. После установки ярлык sofaTV появится на рабочем столе и в меню «Пуск»."
-      Pop $0
-      SendMessage $1 ${WM_SETTEXT} 0 "STR:Установить"
-    ${Else}
-      !insertmacro MUI_HEADER_TEXT "Заменить sofaTV Desktop?" "Установлена версия $previousVersion. Версия в пакете — ${VERSION}."
-      ${NSD_CreateLabel} 0 6u 100% 34u "Мастер удалит версию $previousVersion и установит ${VERSION}. Адрес сервера, профиль и разрешения сохранятся."
-      Pop $0
-      SendMessage $1 ${WM_SETTEXT} 0 "STR:Заменить"
-    ${EndIf}
-    ${NSD_CreateLabel} 0 46u 100% 12u "Папка установки"
-    Pop $0
-    ${NSD_CreateLabel} 0 60u 100% 30u "$INSTDIR"
-    Pop $0
-    ${NSD_CreateLabel} 0 104u 100% 24u "Отменить установку можно до начала копирования файлов."
-    Pop $0
-    nsDialogs::Show
-  FunctionEnd
-
-  !define MUI_PAGE_CUSTOMFUNCTION_SHOW sofaInstalling
-  Function sofaInstalling
-    GetDlgItem $0 $HWNDPARENT 2
-    ShowWindow $0 ${SW_HIDE}
-    ${If} $previousVersion == ""
-      !insertmacro MUI_HEADER_TEXT "Установка sofaTV Desktop ${VERSION}" "Распаковываем файлы приложения…"
-    ${Else}
-      !insertmacro MUI_HEADER_TEXT "Обновление sofaTV Desktop" "Заменяем версию $previousVersion на ${VERSION}…"
-    ${EndIf}
-  FunctionEnd
+    ; StdUtils returns hProc:XXXXXXXX. Keep the original value for WaitForProcEx.
+    StrCpy $R3 $wizardHandle "" 6
+    waitForConfirmation:
+      System::Call 'kernel32::WaitForSingleObject(p 0x$R3, i 100) i.r0'
+      ${If} $0 != 258
+        SetErrorLevel 1
+        Quit
+      ${EndIf}
+      IfFileExists "$PLUGINSDIR\confirmed" 0 waitForConfirmation
+    SetSilent silent
+  ${EndIf}
 !macroend
 
 !macro customFiles_x64
-  ${IfNot} ${Silent}
-    !insertmacro MUI_HEADER_TEXT "Завершение установки" "Сохраняем настройки установки и создаём ярлыки…"
+  ${If} $wizardHandle != ""
+    FileOpen $0 "$PLUGINSDIR\copied" w
+    FileClose $0
+  ${EndIf}
+!macroend
+
+!macro customInstall
+  ${If} $wizardHandle != ""
+    IfFileExists "$appExe" +3
+      SetErrorLevel 2
+      Quit
+    ClearErrors
+    FileOpen $0 "$PLUGINSDIR\finished" w
+    IfErrors 0 +3
+      SetErrorLevel 2
+      Quit
+    FileClose $0
+    ${StdUtils.WaitForProcEx} $0 $wizardHandle
+    ${If} $0 == 10
+      ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" ""
+    ${EndIf}
+    !insertmacro quitSuccess
   ${EndIf}
 !macroend

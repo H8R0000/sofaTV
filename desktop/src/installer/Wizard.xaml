@@ -1,0 +1,92 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        Title="sofaTV Desktop" Width="528" Height="494" WindowStartupLocation="CenterScreen"
+        WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
+        Foreground="#fff7fd" FontSize="16" TextOptions.TextFormattingMode="Display">
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Foreground" Value="#fff7fd"/>
+      <Setter Property="Background" Value="#352b48"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border CornerRadius="12" Background="{TemplateBinding Background}">
+              <Grid>
+                <Border Name="Highlight" CornerRadius="12"/>
+                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Highlight" Property="Background" Value="#20ffffff"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter TargetName="Highlight" Property="BorderBrush" Value="#ffc886"/>
+                <Setter TargetName="Highlight" Property="BorderThickness" Value="2"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+  <Viewbox>
+    <Grid Width="528" Height="494" Background="#211b30">
+      <Grid.Clip><RectangleGeometry Rect="0,0,528,494" RadiusX="22" RadiusY="22"/></Grid.Clip>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="232"/>
+        <RowDefinition/>
+      </Grid.RowDefinitions>
+      <Grid Name="Sky">
+        <Image Name="Lake" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+        <StackPanel Orientation="Horizontal" Margin="22,16,0,0" VerticalAlignment="Top">
+          <Image Name="Owl" Width="28" Height="28"/>
+          <TextBlock Text="sofaTV" FontSize="17" FontWeight="SemiBold" Margin="8,0" VerticalAlignment="Center"/>
+          <TextBlock Text="Desktop" Foreground="#cbbfe2" FontSize="14" VerticalAlignment="Center"/>
+        </StackPanel>
+        <Button Name="Exit" Width="32" Height="32" Margin="0,14,18,0" VerticalAlignment="Top"
+                HorizontalAlignment="Right" Background="Transparent" AutomationProperties.Name="Закрыть">
+          <Path Stroke="#e3daf7" StrokeThickness="1.6" Data="M0,0 L12,12 M0,12 L12,0"/>
+        </Button>
+      </Grid>
+      <Grid Grid.Row="1" Margin="32,25,32,30">
+        <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal">
+          <TextBlock Name="Previous" Foreground="#c0b5cd" FontSize="14" VerticalAlignment="Center"/>
+          <Border CornerRadius="8" Padding="10,4" Background="#422942">
+            <TextBlock Name="Version" Foreground="#ff9eb5" FontSize="14" FontWeight="SemiBold"/>
+          </Border>
+        </StackPanel>
+        <TextBlock Name="Heading" FontSize="27" FontWeight="SemiBold" VerticalAlignment="Top"/>
+        <TextBlock Name="Description" Foreground="#d2c8e0" Margin="0,47,0,0" TextWrapping="Wrap" LineHeight="23"/>
+        <DockPanel VerticalAlignment="Top" Margin="0,110,0,0">
+          <Path Stroke="#b9a2f9" StrokeThickness="1.5" Margin="1,0,10,0" VerticalAlignment="Center"
+                Data="M0,12 V0 H6 L8,2 H15 V12 Z M0,5 H15"/>
+          <TextBlock Name="Folder" FontSize="14" Foreground="#b4a8c9" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+        <Grid Height="48" VerticalAlignment="Bottom">
+          <Button Name="Cancel" Width="144" HorizontalAlignment="Left" Content="Отмена"/>
+          <Button Name="Primary" Margin="156,0,0,0" Background="#ff7999" Foreground="#300d20">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Name="Label"/>
+              <Path Stroke="#300d20" StrokeThickness="1.6" Data="M0,5 H14 M9,0 L14,5 L9,10"
+                    Margin="12,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <Border Name="Meter" Height="10" Background="#423652" CornerRadius="5" Visibility="Hidden">
+            <Border Name="Bar" HorizontalAlignment="Left" Width="0" CornerRadius="5">
+              <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                  <GradientStop Color="#bcabff" Offset="0"/>
+                  <GradientStop Color="#ff7999" Offset="1"/>
+                </LinearGradientBrush>
+              </Border.Background>
+            </Border>
+          </Border>
+        </Grid>
+      </Grid>
+      <Border Grid.RowSpan="2" CornerRadius="22" BorderBrush="#30ffffff" BorderThickness="1" IsHitTestVisible="False"/>
+    </Grid>
+  </Viewbox>
+</Window>
