@@ -289,6 +289,158 @@ test('Serve uses a verified user instead of a room cookie for HTTP and WebSocket
   }
 })
 
+test('presence groups Serve profiles, syncs edits and goes offline on last close',{timeout:4000},async t=>{
+  const host='sofa.example.ts.net'
+  const {connect,dir,app}=await setup(t,{host,https:true})
+  const auth=(id:string)=>({host,origin:'https://'+host,'tailscale-user-login':id+'@example.org'})
+  const a=await connect(auth('first'))
+  const change=async (input:object)=>{
+    const reply=a.next()
+    a.send(input)
+    return await reply
+  }
+  const initial=await change({type:'name',name:'Соня',avatar:4})
+  assert.equal(initial.presence?.length,1)
+  const b=await connect(auth('first'))
+  assert.deepEqual(b.snapshot.names,['Соня','Соня'])
+  const stale=a.next()
+  b.send({type:'name',name:'Старое',avatar:0})
+  assert.deepEqual((await stale).avatars,[4,4])
+  const c=await connect(auth('second'))
+  assert.equal(c.snapshot.presence?.length,2)
+  assert.equal(JSON.stringify(c.snapshot).includes('@example.org'),false)
+  const edited=await change({type:'name',name:'Лиса',edit:'name',avatar:1})
+  assert.deepEqual(edited.names.slice(0,2),['Лиса','Лиса'])
+  assert.deepEqual(edited.avatars?.slice(0,2),[4,4])
+  const [firstWindow,secondWindow]=app.websocketServer.clients
+  const one=c.next()
+  secondWindow.terminate()
+  assert.equal((await one).presence?.find(p=>p.name==='Лиса')?.status,'room')
+  const last=c.next()
+  firstWindow.terminate()
+  assert.equal((await last).presence?.find(p=>p.name==='Лиса')?.status,'offline')
+  const restarted=createApp(dir,{host,https:true},async()=>null)
+  await restarted.ready()
+  t.after(async()=>{
+    for (const socket of restarted.websocketServer.clients) socket.terminate()
+    await restarted.close()
+  })
+  let first!:Promise<Snapshot>
+  const ws=await restarted.injectWS('/room?room=main',{headers:auth('first')},{onInit:socket=>{
+    first=once(socket,'message').then(([raw])=>JSON.parse(String(raw)))
+  }})
+  ws.terminate()
+  assert.deepEqual((await first).names,['Лиса'])
+  assert.deepEqual((await first).avatars,[4])
+})
+
+test('presence distinguishes three accounts with the same name and merges active windows',{timeout:4000},async t=>{
+  const host='sofa.example.ts.net'
+  const {connect}=await setup(t,{host,https:true})
+  async function open(id:string) {
+    const user=await connect({host,origin:'https://'+host,'tailscale-user-login':id+'@example.org'})
+    const next=user.next()
+    user.send({type:'name',name:'Кот',avatar:0})
+    await next
+    return user
+  }
+  const first=await open('one')
+  const second=await open('one')
+  await open('two')
+  const third=await open('three')
+  const edit=third.next()
+  second.send({type:'name',edit:'avatar',name:'Другое',avatar:7})
+  const state=await edit
+  assert.deepEqual(state.presence?.map(p=>p.name),['Кот','Кот','Кот'])
+  assert.deepEqual(state.avatars,[7,7,0,0])
+  const idle=third.next()
+  first.send({type:'activity',idle:true,library:false})
+  assert.equal((await idle).presence?.find(p=>p.id===first.snapshot.profileId)?.status,'room')
+  const both=third.next()
+  second.send({type:'activity',idle:true,library:false})
+  assert.equal((await both).presence?.find(p=>p.id===first.snapshot.profileId)?.status,'away')
+  const joined=third.next()
+  second.send({type:'voice',enabled:true})
+  const callers=(await joined).presence?.filter(p=>p.callId)
+  assert.deepEqual(callers?.map(p=>p.callId),[second.snapshot.self])
+  assert.equal(callers?.[0].id,first.snapshot.profileId)
+  const duplicate=third.next()
+  first.send({type:'voice',enabled:true})
+  assert.deepEqual((await duplicate).voice,[second.snapshot.self])
+})
+
+test('one local profile cannot take both call slots and can switch tabs after leaving',{timeout:4000},async t=>{
+  const {connect}=await setup(t)
+  const tab=()=>connect(headers,'main&browser='+'a'.repeat(32))
+  const first=await tab(), second=await tab()
+  const guest=await connect(headers,'main&browser='+'b'.repeat(32))
+  async function voice(client:typeof first,enabled=true) {
+    const reply=guest.next()
+    client.send({type:'voice',enabled})
+    return (await reply).voice
+  }
+  const a=first.snapshot.self,b=second.snapshot.self,c=guest.snapshot.self
+  assert.deepEqual(await voice(first),[a])
+  assert.deepEqual(await voice(second),[a])
+  assert.deepEqual(await voice(guest),[a,c])
+  assert.deepEqual(await voice(first,false),[c])
+  assert.deepEqual(await voice(second),[c,b])
+})
+
+test('local browser tabs share one presence while independent browsers can use the same name',{timeout:4000},async t=>{
+  const {connect,app}=await setup(t)
+  const tab=()=>connect(headers,'main&viewing=0&browser='+'a'.repeat(32))
+  const a=await tab()
+  const named=a.next()
+  a.send({type:'name',name:'Кот',avatar:4})
+  await named
+  const b=await tab()
+  assert.notEqual(a.snapshot.self,b.snapshot.self)
+  assert.equal(b.snapshot.presence?.length,1)
+  assert.equal(b.snapshot.profileId,a.snapshot.profileId)
+  assert.equal(b.snapshot.remoteProfile,false)
+  assert.deepEqual(b.snapshot.names,['Кот','Кот'])
+  const library=a.next()
+  a.send({type:'activity',library:true,idle:false})
+  await library
+  const watching=a.next()
+  b.send({type:'viewing',enabled:true})
+  assert.equal((await watching).presence?.[0].status,'room')
+  const closed=a.next()
+  const [,secondTab]=app.websocketServer.clients
+  secondTab.terminate()
+  assert.equal((await closed).presence?.[0].status,'library')
+  const c=await connect(headers,'main&browser='+'b'.repeat(32))
+  const both=c.next()
+  c.send({type:'name',name:'Кот',avatar:4})
+  assert.deepEqual((await both).presence?.map(p=>p.name),['Кот','Кот'])
+})
+
+test('presence keeps legacy local windows separate and derives activity from the room',{timeout:4000},async t=>{
+  const {connect}=await setup(t)
+  const spoof={...headers,'tailscale-user-login':'same@example.org'}
+  const a=await connect(spoof), b=await connect(spoof)
+  assert.equal(b.snapshot.presence?.length,2)
+  async function status(input:object) {
+    const next=b.next()
+    a.send(input)
+    return (await next).presence?.find(p=>p.id===a.snapshot.self)?.status
+  }
+  assert.equal(await status({type:'viewing',enabled:false}),'online')
+  assert.equal(await status({type:'activity',library:true,idle:false}),'library')
+  assert.equal(await status({type:'activity',library:true,idle:true}),'away')
+  const id=a.snapshot.movies[0].id
+  await status({type:'viewing',enabled:true})
+  await status({type:'select',id})
+  assert.equal(await status({type:'play',id}),'watching')
+  assert.equal(await status({type:'voice',enabled:true}),'call')
+  const inCall=b.next()
+  a.send({type:'activity',idle:true,library:false})
+  assert.equal((await inCall).presence?.find(p=>p.id===a.snapshot.self)?.watching,true)
+  assert.equal(await status({type:'screen',enabled:true}),'sharing')
+  assert.equal(await status({type:'voice',enabled:false}),'away')
+})
+
 test('equal controls, distinct animal names and chat attribution',{timeout:3000},async t=>{
   const {connect}=await setup(t)
   const a=await connect(), b=await connect()

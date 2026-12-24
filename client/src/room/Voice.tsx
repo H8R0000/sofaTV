@@ -8,7 +8,7 @@ import { screenChannels, type ScreenChannels } from './screen.ts'
 import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff, Volume2 } from 'lucide-react'
 import { cameraLink } from './camera.ts'
 import type { Snapshot } from '../../../shared/playback.ts'
-import { callAction, callPing, signalBars, canJoinCall } from './room.ts'
+import { callAction, callPing, signalBars, canJoinCall, roomPeople, callingElsewhere } from './room.ts'
 
 export type Signal = {type:'signal',from:string,data:RTCSessionDescriptionInit}
 
@@ -73,7 +73,8 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
   const wasJoined=useRef(false)
   const other=joined ? room.voice.find(id=>id!==room.self) : undefined
   const caller=room.voice[0]===room.self
-  const action=callAction(room.voice.length)
+  const elsewhere=callingElsewhere(room)
+  const action=callAction(room.voice.length,elsewhere)
   const available=useRef(false)
   available.current=!action.disabled
 
@@ -142,8 +143,9 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
   useEffect(()=>{
     if (wasJoined.current && !joined) setMic(null)
     wasJoined.current=joined
-    if (mic && !joined && room.voice.length>=2) leave('В звонке уже двое')
-  },[mic,joined,room.voice.length])
+    if (mic && !joined && elsewhere) setMic(null)
+    else if (mic && !joined && room.voice.length>=2) leave('В звонке уже двое')
+  },[mic,joined,room.voice.length,elsewhere])
 
   useEffect(()=>{
     if (!mic || !other) return
@@ -228,21 +230,23 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
 
   const speaking=useSpeaking(mic,context.current)
   const partnerSpeaking=useSpeaking(remote,context.current)
+  const roomCalls=room.presence ? roomPeople(room.presence).calls : room.voice
   const members=(panel:'menu'|'room')=><>
     {room.members.map((id,index)=>{
-      if (!room.voice.includes(id)) return null
+      if (!(panel==='room'?roomCalls:room.voice).includes(id)) return null
       const self=id===room.self
       const volumeId='volume-'+panel+'-'+id
       const adjustable=id===other
       const stream=self?camera:id===other?partnerCamera:null
-      return <div className="member" key={id}>
+      const talking=self?speaking:adjustable && partnerSpeaking
+      return <div className={talking?'member talking':'member'} key={id}>
         <div className="memberLine">
         <button className="person" title={room.names[index]} aria-label={room.names[index]} disabled={!adjustable} popoverTarget={adjustable?volumeId:undefined}>
-          <Avatar id={room.avatars?.[index]} name={room.names[index]}>
-            <span className={(self?speaking:adjustable && partnerSpeaking)?'level speaking':'level'}/>
-          </Avatar>
+          {(!stream || panel==='menu') && <Avatar id={room.avatars?.[index]} name={room.names[index]}>
+            <span className={talking?'level speaking':'level'}/>
+          </Avatar>}
           <span className="personName" aria-current={self?'true':undefined}>{room.names[index]}</span>
-          {self && muted && <MicOff size={14}/>}
+          {self && muted ? <MicOff size={15}/> : panel==='room' && <Mic size={15} aria-label="В звонке"/>}
           {adjustable && <Volume2 size={15}/>}
         </button>
         </div>
@@ -289,7 +293,7 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
             {ping} мс
           </>}
         </span> : <button ref={joinButton} className="joinCall" title={action.label}
-          aria-label={action.label} disabled={!canJoinCall(room.voice,room.self,busy)} onClick={join}>
+          aria-label={action.label} disabled={!canJoinCall(room.voice,room.self,busy,elsewhere)} onClick={join}>
           <Phone size={16}/><span>{busy?'Подключение…':action.label}</span>
         </button>}
         <button title={micLabel} aria-label={micLabel} aria-pressed={!muted} disabled={busy} onClick={()=>{

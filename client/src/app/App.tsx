@@ -5,12 +5,13 @@ import { rutubeId, origin } from '../../../shared/sources.ts'
 import { RutubePlayer } from '../player/RutubePlayer'
 import { Player } from '../player/Player'
 import { Dashboard } from '../library/Dashboard'
-import { Home } from '../library/Home'
+import { catalogTab } from '../room/room.ts'
 import { useUpload } from '../library/useUpload'
 import { Dialog } from '../ui/Dialog'
 import { RoomPanel } from '../room/RoomPanel'
 import { Splitter } from '../room/Splitter'
 import { Navigation } from './Navigation'
+import { PresencePanel } from './PresencePanel'
 import { Appearance } from './Appearance'
 import './app.css'
 
@@ -33,7 +34,7 @@ export function App() {
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
   const [error, setError] = useState('')
-  const {room, signal, socket, send} = useRoom(setError)
+  const {room, signal, socket, send} = useRoom(setError,tab==='library')
   useEffect(()=>{
     if (room) send({type:'viewing',enabled:watching})
   },[watching,room?.self])
@@ -86,6 +87,12 @@ export function App() {
     <button className="primary">Открыть</button>
   </form>
   if (!room) return <main><p>{error || 'Подключаемся…'}</p></main>
+  const me=room.members.indexOf(room.self)
+  const section=catalogTab(tab,!!selected,!!room.presenter)
+  const catalog=section && <Dashboard room={room} tab={section} revision={revision} upload={addButton}
+    select={select} progress={progress}
+    link={()=>{setError('');setLinking(true)}}
+    refresh={()=>{send({type:'refresh'});setRevision(n=>n+1)}}/>
   return <main className="landing dashboard" onDragOver={e => e.preventDefault()} onDrop={e => {e.preventDefault(); upload(e.dataTransfer.files[0])}}>
     <input ref={picker} hidden type="file" accept=".mp4,.mkv" onChange={e => {
       upload(e.target.files?.[0])
@@ -94,26 +101,14 @@ export function App() {
     <Navigation room={room} tab={tab} people={people} stage={stage} send={send} signal={signal}/>
     <div className="workspace">
     {error && !linking && <p role="alert">{error}</p>}
-    {tab==='settings' ? <Appearance send={send} currentName={room.names[room.members.indexOf(room.self)]}/>
-      : !watching ? <>
-        <Dashboard room={room} tab={tab} revision={revision} upload={addButton}
-          select={select} progress={progress}
-          link={()=>{setError('');setLinking(true)}}
-          refresh={()=>{send({type:'refresh'});setRevision(n=>n+1)}}/>
-        {linking && <Dialog title="Открыть ссылку RUTUBE" close={()=>{setLinking(false);setError('')}}>
-          {linkForm}
-          {error && <p role="alert">{error}</p>}
-        </Dialog>}
-      </>
+    {tab==='settings' ? <Appearance send={send} currentName={room.names[me]} currentAvatar={room.avatars?.[me]}
+      remote={room.remoteProfile ?? (!!room.profileId && room.profileId!==room.self)}/>
+      : !watching ? catalog
       : <div className="roomLayout">
         <RoomPanel room={room} send={send} people={setPeople}/>
         <Splitter pane="sidebar"/>
-        {room.presenter ? <section key="live" className="stage" ref={setStage}/> : <section className="stage">
-        {!selected && linkForm}
-        {!selected ? <>
-          <Home room={room} select={select} addButton={addButton}
-            refresh={()=>send({type:'refresh'})}/>
-        </> : selected.rutube ?
+        {room.presenter ? <section key="live" className="stage" ref={setStage}/> : !selected ? catalog : <section className="stage">
+        {selected.rutube ?
         <RutubePlayer key={selected.id} videoId={selected.rutube} state={room.state}
           send={cmd => send({...cmd,id:selected.id})}>
           <button disabled={selected.saved} onClick={() => {
@@ -127,6 +122,11 @@ export function App() {
           send={cmd => send({...cmd,id:selected.id})}>{closeMovie}</Player>}
         </section>}
       </div>}
+    {linking && <Dialog title="Открыть ссылку RUTUBE" close={()=>{setLinking(false);setError('')}}>
+      {linkForm}
+      {error && <p role="alert">{error}</p>}
+    </Dialog>}
     </div>
+    {!watching && room.presence && <PresencePanel room={room}/>}
   </main>
 }

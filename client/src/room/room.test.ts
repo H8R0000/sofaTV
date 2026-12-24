@@ -1,8 +1,41 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { roomLabel, callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall } from './room.ts'
+import { roomLabel, callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall, presenceLabel, roomPeople, catalogTab, sidebarWidth } from './room.ts'
+
+test('catalog and room share the responsive sidebar width and the saved override',()=>{
+  assert.equal(sidebarWidth(1400,0),322)
+  assert.equal(sidebarWidth(1400,420),420)
+  assert.equal(sidebarWidth(940,420),380)
+})
+
+test('empty room uses the main library and remote playback leaves other tabs intact',()=>{
+  assert.equal(catalogTab('room',false,false),'library')
+  assert.equal(catalogTab('room',true,false),null)
+  assert.equal(catalogTab('room',false,true),null)
+  for (const tab of ['library','history','downloads']) assert.equal(catalogTab(tab,true,true),tab)
+})
+
+test('room lists only online profiles once, keeping the call connection for its controls',()=>{
+  const people=roomPeople([
+    {id:'a',name:'Кот',status:'library'},
+    {id:'b',name:'Кот',status:'call',callId:'tab'},
+    {id:'c',name:'Кот',status:'offline'}
+  ])
+  assert.deepEqual(people.online.map(p=>p.id),['a'])
+  assert.deepEqual(people.calls,['tab'])
+  assert.equal(people.count,2)
+})
+
+test('only active playback shows the movie and calls can overlap playback',()=>{
+  assert.equal(presenceLabel('room',false,'Луна'),'В комнате')
+  assert.equal(presenceLabel('watching',true,'Луна'),'Смотрит «Луна»')
+  assert.equal(presenceLabel('call',true,'Луна'),'В звонке · Смотрит «Луна»')
+  assert.equal(presenceLabel('call',false,'Луна'),'В звонке')
+})
 
 test('room shortcut and join button only allow a fresh call entry',()=>{
+  assert.deepEqual(callAction(1,true),{label:'Вы уже в звонке',disabled:true})
+  assert.equal(canJoinCall(['first'],'second',false,true),false)
   assert.equal(canJoinCall([],'me',false),true)
   assert.equal(canJoinCall(['friend'],'me',false),true)
   assert.equal(canJoinCall([],'me',true),false)

@@ -1,5 +1,5 @@
 ﻿import { useLayoutEffect, useRef } from 'react'
-import { dragPanes, paneSize, type Pane } from './room.ts'
+import { dragPanes, paneSize, sidebarWidth, type Pane } from './room.ts'
 
 type Target=Pane|'corner'
 const panes:Pane[]=['sidebar','chat']
@@ -13,9 +13,8 @@ function resize(handle:HTMLElement,pane:Pane,value?:number) {
   const vertical=pane==='sidebar'
   const total=vertical ? parent.clientWidth : parent.clientHeight
   if (!total) return
-  const fallback=vertical ? Math.min(350,total*0.23) : Math.min(220,total*0.31)
-  const desired=value ?? (Number(localStorage.getItem('sofaTV.'+pane)) || fallback)
-  const size=paneSize(pane,desired,total)
+  const desired=value ?? Number(localStorage.getItem('sofaTV.'+pane))
+  const size=vertical ? sidebarWidth(total,desired) : paneSize(pane,desired || Math.min(220,total*0.31),total)
   parent.style.setProperty('--'+pane,size+'px')
   handle.setAttribute('aria-valuemin',String(paneSize(pane,0,total)))
   handle.setAttribute('aria-valuemax',String(paneSize(pane,total,total)))

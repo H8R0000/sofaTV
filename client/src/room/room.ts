@@ -1,3 +1,27 @@
+import type { Presence, Snapshot } from '../../../shared/playback.ts'
+
+export function catalogTab(tab:string,hasMovie:boolean,sharing:boolean) {
+  if (tab!=='room') return tab
+  return hasMovie || sharing ? null : 'library'
+}
+
+export function roomPeople(people:Presence[]) {
+  const active=people.filter(p=>p.status!=='offline')
+  return {
+    count:active.length,
+    online:active.filter(p=>!p.callId),
+    calls:active.flatMap(p=>p.callId?[p.callId]:[])
+  }
+}
+
+export function presenceLabel(status:Presence['status'],watching:boolean|undefined,title?:string) {
+  const movie=title ? 'Смотрит «'+title+'»' : 'Смотрит фильм'
+  return {
+    offline:'Не в сети',away:'Нет на месте',online:'В сети',library:'В медиатеке',
+    room:'В комнате',watching:movie,call:watching?'В звонке · '+movie:'В звонке',sharing:'Показывает экран'
+  }[status]
+}
+
 export type Pane='sidebar'|'chat'
 
 export function signalBars(ping:number|null) {
@@ -24,6 +48,10 @@ export function dragPanes(start:Record<Pane,number>,target:Pane|'corner',dx:numb
   }
 }
 
+export function sidebarWidth(total:number,saved:number) {
+  return paneSize('sidebar',saved || Math.min(350,total*0.23),total)
+}
+
 export function paneSize(pane:Pane,size:number,available:number) {
   const min=pane==='sidebar'?260:150
   const max=pane==='sidebar'?Math.min(560,available-560):available-260
@@ -35,11 +63,17 @@ export function roomLabel(hostname:string) {
   return hostname.endsWith('.ts.net') ? 'Tailscale' : 'По сети'
 }
 
-export function canJoinCall(voice:string[],self:string,busy:boolean) {
-  return !busy && !voice.includes(self) && !callAction(voice.length).disabled
+export function callingElsewhere(room:Snapshot) {
+  const callId=room.presence?.find(p=>p.id===room.profileId)?.callId
+  return !!callId && callId!==room.self
 }
 
-export function callAction(voices:number) {
+export function canJoinCall(voice:string[],self:string,busy:boolean,elsewhere=false) {
+  return !busy && !voice.includes(self) && !callAction(voice.length,elsewhere).disabled
+}
+
+export function callAction(voices:number,elsewhere=false) {
+  if (elsewhere) return {label:'Вы уже в звонке',disabled:true}
   if (voices>=2) return {label:'В звонке двое',disabled:true}
   return {label:voices ? 'Присоединиться' : 'Войти в звонок',disabled:false}
 }

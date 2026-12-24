@@ -18,12 +18,13 @@ export function Avatar({id,name,children}:{id?:number|null,name:string,children?
   </span>
 }
 
-export function Appearance({send,currentName}:{send:(message:object)=>void,currentName:string}) {
+export function Appearance({send,currentName,currentAvatar,remote}:{
+  send:(message:object)=>void,currentName:string,currentAvatar?:number|null,remote:boolean
+}) {
   const [theme,setTheme]=useState(()=>themeFor(localStorage.getItem('theme')))
-  const [avatar,setAvatar]=useState(savedAvatar)
-  const [saved,setSaved]=useState(()=>localStorage.getItem('viewerName') ?? '')
-  const [draft,setDraft]=useState(saved)
-  const name=draft.trim()
+  const avatar=currentAvatar ?? savedAvatar()
+  const [draft,setDraft]=useState<string|null>(null)
+  const name=(draft ?? currentName).trim()
   return <section className="settings">
     <h1>Профиль</h1>
     <div className="identity">
@@ -32,24 +33,22 @@ export function Appearance({send,currentName}:{send:(message:object)=>void,curre
     </div>
     <form className="editName" onSubmit={event=>{
       event.preventDefault()
-      if (name===saved) return
-      localStorage.setItem('viewerName',name)
-      setSaved(name)
-      setDraft(name)
-      send({type:'name',name,avatar})
+      if (name===currentName) return
+      if (!remote) localStorage.setItem('viewerName',name)
+      setDraft(null)
+      send({type:'name',name,avatar,edit:'name'})
     }}>
       <label htmlFor="viewerName">Имя в комнате</label>
-      <input id="viewerName" name="name" placeholder={saved?'Имя':currentName} maxLength={24}
-        value={draft} onChange={event=>setDraft(event.target.value)}/>
-      <button className="primary" disabled={name===saved}>Сохранить</button>
+      <input id="viewerName" name="name" placeholder="Имя" maxLength={24}
+        value={draft ?? currentName} onChange={event=>setDraft(event.target.value)}/>
+      <button className="primary" disabled={name===currentName}>Сохранить</button>
     </form>
     <h2>Аватар</h2>
     <div className="petChoices">
       {avatars.map((name,id)=><button key={id} title={name} aria-label={name} aria-pressed={id===avatar}
         onClick={()=>{
-          localStorage.setItem('viewerAvatar',String(id))
-          setAvatar(id)
-          send({type:'name',name:localStorage.getItem('viewerName') ?? '',avatar:id})
+          if (!remote) localStorage.setItem('viewerAvatar',String(id))
+          send({type:'name',name:currentName,avatar:id,edit:'avatar'})
         }}>
         <Avatar id={id} name={name}/>
         {id===avatar && <Check size={16}/>}

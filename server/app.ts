@@ -35,7 +35,7 @@ export function createApp(folder: string, access?:Access, lookup = rutubeInfo, t
 
   app.register(websocket, {options: {maxPayload: 32768}})
   app.register(async scope => {
-    const broadcast = registerRoomSocket(scope, store, library, () => processImports(true))
+    const broadcast = registerRoomSocket(scope, store, library, () => processImports(true), access?.https ? folder : undefined)
     const processImports = registerImports(scope, library, () => broadcast())
     function onUpload() {
       broadcast()

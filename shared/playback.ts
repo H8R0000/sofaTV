@@ -11,7 +11,14 @@ export type Progress = { position: number, watchedAt: number, title?: string }
 export const subtitleCodes=['ru','ru.forced','en'] as const
 export type SubtitleCode=string
 export type Movie = { id: string, title: string, progress?: Progress, rutube?: string, saved?: boolean, poster?:string, bytes?:number, modified?:number, subtitles?:SubtitleCode[], stream?:boolean, pending?:boolean, stage?:string, problem?:string }
+export type Presence = {
+  id:string, name:string, avatar?:number, watching?:boolean, callId?:string
+  status:'offline'|'away'|'online'|'library'|'room'|'watching'|'call'|'sharing'
+}
 export type Snapshot = {
+  presence?:Presence[]
+  profileId?:string
+  remoteProfile?:boolean
   state: Playback, serverNow:number, names:string[], viewers: number, current: string | null, movies: Movie[]
   self:string, members:string[], preparing:string|null
   avatars?:(number|null)[]

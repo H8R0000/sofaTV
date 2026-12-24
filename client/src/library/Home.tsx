@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { ChevronDown, LayoutGrid, List, Film, Play, RefreshCw, RotateCcw, Search, TvMinimalPlay, Layers } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { ChevronDown, LayoutGrid, List, Film, Play, RotateCcw, Search, TvMinimalPlay, Layers } from 'lucide-react'
 import { catalog, featuredMovie, type Card } from './catalog.ts'
 import { Frame } from './Frame'
 import { Dialog } from '../ui/Dialog'
@@ -9,7 +9,6 @@ import { positionAt, type Movie, type Snapshot } from '../../../shared/playback.
 type Props = {
   room: Snapshot
   select: (id: string, resume?: boolean) => void
-  addButton?: ReactNode
   historyOnly?: boolean
   refresh: () => void
 }
@@ -42,7 +41,7 @@ function Episodes({card,select,close,choose}:{card:Card,select:Props['select'],c
   </Dialog>
 }
 
-export function Home({room, select, addButton, refresh, historyOnly}: Props) {
+export function Home({room, select, refresh, historyOnly}: Props) {
   const [list,setList]=useState(false)
   const [series,setSeries]=useState('')
   const [removal,setRemoval]=useState<Selection>()
@@ -128,7 +127,6 @@ export function Home({room, select, addButton, refresh, historyOnly}: Props) {
     <section className="library">
       <div className="tools">
         <h2>В коллекции <span>{cards.length}</span></h2>
-        {addButton && <button className="refresh" title="Обновить список" aria-label="Обновить список" onClick={refresh}><RefreshCw size={17}/></button>}
         {!!cards.length && <>
           <label className="search"><Search size={16}/><input type="search" aria-label="Поиск по названию"
             placeholder="Фильм или сериал" value={query} onChange={e => setQuery(e.target.value)}/></label>
@@ -141,7 +139,6 @@ export function Home({room, select, addButton, refresh, historyOnly}: Props) {
           <button title="Сеткой" aria-label="Сеткой" aria-pressed={!list} onClick={()=>setList(false)}><LayoutGrid size={18}/></button>
           <button title="Списком" aria-label="Списком" aria-pressed={list} onClick={()=>setList(true)}><List size={18}/></button>
         </>}
-        {addButton}
       </div>
       {!!jobs.length && <div className="jobs" aria-live="polite">
         {jobs.map(m=><div key={m.id}>

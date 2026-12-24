@@ -1,0 +1,42 @@
+.presence { background:var(--side); color:var(--text); padding:22px 18px; overflow:auto }
+.presencePanel { display:none; position:sticky; top:0; height:100dvh; border-left:1px solid var(--line) }
+.presencePanel>button { color:var(--muted); padding:8px; position:absolute; top:22px; right:12px }
+.presencePanel.folded { padding:22px 0 }
+.presencePanel.folded>button { position:static; margin:0 auto 18px }
+.presence h2 { display:flex; align-items:center; gap:9px; font-size:15px; font-weight:600; height:34px; margin:0 0 16px }
+.presence h2 span { color:var(--online); font-size:12px; font-weight:600 }
+.presence section+section { margin-top:24px; padding-top:16px; border-top:1px solid var(--line) }
+.presenceRow { display:flex; align-items:flex-start; gap:12px; margin:0 0 18px }
+.folded .presenceRow { justify-content:center }
+.presenceRow .avatar { width:36px; height:36px; font-size:15px }
+.presenceRow i { position:absolute; bottom:-1px; right:-1px; border-radius:50%; width:13px; height:13px; background:var(--online); border:2px solid var(--side) }
+.presenceRow [data-status=away] { background:#e9a23c }
+.presenceRow [data-status=offline] { background:var(--muted) }
+.presence .absent :is(h2,h2 span,strong) { color:var(--muted) }
+.presence .absent .avatar { filter:grayscale(.7); opacity:.75 }
+.absent .presenceRow { align-items:center }
+.presenceRow>div { min-width:0 }
+.presenceRow strong,.presenceRow small { display:block; white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+.presenceRow strong { font-size:15px; font-weight:600 }
+.presenceRow em { font-size:12px; font-weight:400; color:var(--muted); font-style:normal; margin-left:6px }
+.presenceRow small { margin-top:2px; font-size:13px }
+.presenceRow a { color:var(--accent); padding:3px 0; font-size:13px; margin-top:4px; width:fit-content }
+.presenceRow a:hover { background:none; text-decoration:underline }
+.presenceHidden { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+@media(max-width:980px) {
+  .dashboard:has(>.presencePanel) { grid-template-rows:auto 1fr }
+  .dashboard:has(>.presencePanel)>.navigation { grid-row:1/3 }
+  .dashboard:has(>.presencePanel)>.workspace { grid-area:2/2 }
+  .presencePanel { display:flex; position:relative; grid-area:1/2; min-width:0; height:auto; gap:20px; padding:10px 12px; border-bottom:1px solid var(--line) }
+  .presencePanel.folded { padding:10px 12px }
+  .presencePanel>button,.presencePanel.folded>button { position:sticky; left:0; z-index:1; top:auto; margin:0; align-self:flex-start; background:var(--side) }
+  .presencePanel section { display:flex; gap:14px; align-items:center }
+  .presencePanel section+section { margin:0; padding:0 0 0 16px; border:0; border-left:1px solid var(--line) }
+  .presencePanel h2,.presencePanel .presenceRow { margin:0; flex:none; white-space:nowrap; max-width:220px }
+}
+@media(min-width:981px) {
+  .dashboard:has(>.presencePanel) { grid-template-columns:var(--nav-width) minmax(0,1fr) var(--presence-width,311px) }
+  .dashboard:has(>.presencePanel.folded) { grid-template-columns:var(--nav-width) minmax(0,1fr) 64px }
+  .presencePanel { display:block }
+
+}

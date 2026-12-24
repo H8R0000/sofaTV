@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Download, Library, MonitorUp, PanelLeftClose, PanelLeftOpen, Pencil, Volume2 } from 'lucide-react'
 import type { Snapshot } from '../../../shared/playback.ts'
 import { Voice, type Signal } from '../room/Voice'
-import { roomLabel } from '../room/room.ts'
+import { roomLabel, callingElsewhere, canJoinCall } from '../room/room.ts'
 import { Avatar } from './Appearance'
 import { Puppy } from '../puppy/Puppy'
 
@@ -53,7 +53,7 @@ export function Navigation({tab,room,people,stage,send,signal}:Props) {
       <div className="navScroll">
         <nav>{links.map(({id,title,icon:Icon,path})=>
           <a key={id} href={'#/'+path} aria-label={title} aria-current={tab===id?'page':id==='library' && tab==='history'?'location':undefined}
-            title={id==='room' && !room.voice.includes(room.self) && room.voice.length<2?'Комната · Двойной щелчок для входа в звонок':title}
+            title={id==='room' && canJoinCall(room.voice,room.self,false,callingElsewhere(room))?'Комната · Двойной щелчок для входа в звонок':title}
             onDoubleClick={id==='room'?()=>joinButton.current?.click():undefined}>
             {id==='room' && room.presenter?<MonitorUp className="sharing" size={19}/>:<Icon size={19}/>}<span>{title}</span>
             {id==='room' && room.voice.length>0 && <small title="В звонке">{room.voice.length}</small>}

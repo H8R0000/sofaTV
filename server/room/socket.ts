@@ -4,6 +4,7 @@ import { rutubeId } from '../../shared/sources.ts'
 import type { Library } from '../library/library.ts'
 import { Room, type openRooms } from './rooms.ts'
 import { isAvatar } from '../../shared/avatars.ts'
+import { openProfiles, presence, type Session } from './profiles.ts'
 
 function animalName(taken:string[]) {
   const animals=['Fox','Otter','Panda','Lynx','Rabbit','Owl','Koala','Tiger','Penguin','Badger','Falcon','Wolf']
@@ -12,14 +13,27 @@ function animalName(taken:string[]) {
 }
 
 export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeof openRooms>,
-  library: Library, retryImports: () => void) {
+  library: Library, retryImports: () => void, profileFolder?:string) {
   const {rooms, create} = store
   const {remember, select, refresh, files, addLink} = library
   const lobby=new Room('','')
   const clients = app.websocketServer.clients
-  const names = new WeakMap<object,string>()
-  const avatars = new WeakMap<object,number>()
-  const sessions=new Map<object,{self:string,r:Room}>()
+  const profiles=openProfiles(profileFolder)
+  const sessions=new Map<object,Session>()
+  const memberNames=(r:Room)=>Array.from(r.members.keys(),c=>sessions.get(c)!.profile.name)
+  const waiting=new WeakSet<object>()
+  const heartbeat=setInterval(()=>{
+    for (const client of clients) {
+      if (client.readyState!==1) continue
+      if (waiting.has(client)) client.terminate()
+      else {
+        waiting.add(client)
+        client.ping()
+      }
+    }
+  },30000)
+  heartbeat.unref()
+  app.addHook('onClose',async()=>{clearInterval(heartbeat)})
   let sequence=0
 
   function broadcast(scope?:Room, creator?:object, created?:string) {
@@ -29,8 +43,9 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       if (!session || client.readyState!==1 || (scope && session.r!==scope)) continue
       const {self,r}=session
       const {state,members,current,chat,voice}=r
-      const snapshot:Snapshot={state,serverNow:Date.now(),names:Array.from(members.keys(),c=>names.get(c)!),
-        avatars:Array.from(members.keys(),c=>avatars.get(c) ?? null),
+      const snapshot:Snapshot={state,serverNow:Date.now(),names:memberNames(r),
+        avatars:Array.from(members.keys(),c=>sessions.get(c)!.profile.avatar ?? null),
+        profileId:session.profile.id,remoteProfile:!!profileFolder,presence:presence(r,sessions.values(),profiles.saved.values()),
         viewers:members.size,current,movies:library.movies,preparing:r.pending?.token ?? null,members:[...members.values()],chat,voice:[...voice],
         self,presenter:r.presenter,roomId:r.id || null,rooms:list,created:client===creator ? created : undefined}
       client.send(JSON.stringify(snapshot))
@@ -54,13 +69,19 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
     } else if (r.pending && !r.pending.waiting.size) start(r)
   }
 
-  app.get<{Querystring:{room?:string,viewing?:string}}>('/room', {websocket: true}, (socket,request) => {
+  app.get<{Querystring:{room?:string,viewing?:string,browser?:string}}>('/room', {websocket: true}, (socket,request) => {
     const self=crypto.randomUUID()
     const r=rooms.get(request.query.room ?? '') ?? lobby
     const {members,voice,chat}=r
-    const fallback=animalName(Array.from(members.keys(),c=>names.get(c)!))
-    names.set(socket,fallback)
-    sessions.set(socket,{self,r})
+    const fallback=animalName(memberNames(r))
+    const token=request.query.browser
+    const browser=!profileFolder && typeof token==='string' && /^[a-f0-9]{32}$/.test(token) ? token : undefined
+    const existing=browser ? [...sessions.values()].find(s=>s.browser===browser)?.profile : undefined
+    const {key,profile}=existing ? {key:undefined,profile:existing}
+      : profiles.connect(request.headers['tailscale-user-login'],browser ? crypto.randomUUID() : self,fallback)
+    const session={self,r,profile,browser,idle:false,library:false}
+    sessions.set(socket,session)
+    socket.on('pong',()=>waiting.delete(socket))
     if (r!==lobby) {
       members.set(socket,self)
       if (request.query.viewing!=='0') r.watching.add(self)
@@ -70,9 +91,24 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       try { input = JSON.parse(raw.toString()) } catch { return }
       if (!input || typeof input !== 'object' || !('type' in input)) return
       if (input.type === 'name' && 'name' in input && typeof input.name === 'string') {
-        names.set(socket,input.name.trim().slice(0,24) || fallback)
-        if ('avatar' in input && isAvatar(input.avatar)) avatars.set(socket,input.avatar)
+        const edit='edit' in input ? input.edit : undefined
+        if (existing && !edit) return
+        const next={...profile}
+        if (edit!=='avatar') next.name=input.name.trim().slice(0,24) || fallback
+        if (edit!=='name' && 'avatar' in input && isAvatar(input.avatar)) next.avatar=input.avatar
+        try {
+          profiles.update(key,profile,next,!edit)
+        } catch {
+          socket.send(JSON.stringify({error:'Не удалось сохранить профиль'}))
+          return
+        }
         return broadcast()
+      }
+      if (input.type==='activity' && 'library' in input && typeof input.library==='boolean'
+        && 'idle' in input && typeof input.idle==='boolean') {
+        session.library=input.library
+        session.idle=input.idle
+        return broadcast(r)
       }
       if (input.type === 'refresh') {
         refresh()
@@ -98,7 +134,11 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       }
       if (input.type==='voice' && 'enabled' in input && typeof input.enabled==='boolean') {
         if (!input.enabled) r.leaveCall(self)
-        else if (voice.size<2) voice.add(self)
+        else if (voice.size<2) {
+          const alreadyCalling=Array.from(members).some(([client,id])=>
+            voice.has(id) && sessions.get(client)?.profile.id===profile.id)
+          if (!alreadyCalling) voice.add(self)
+        }
         return broadcast(r)
       }
       if (input.type==='signal' && 'target' in input && 'data' in input) {
@@ -112,7 +152,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       if (input.type==='chat' && 'text' in input && typeof input.text==='string') {
         const text=input.text.trim()
         if (!text || text.length>500) return
-        chat.push({id:++sequence,author:self,name:names.get(socket)!,avatar:avatars.get(socket),text})
+        chat.push({id:++sequence,author:self,name:profile.name,avatar:profile.avatar,text})
         if (chat.length>50) chat.shift()
         return broadcast(r)
       }
@@ -184,7 +224,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
     })
     socket.on('close', () => {
       sessions.delete(socket)
-      if (r===lobby) return
+      if (r===lobby) return broadcast()
       members.delete(socket)
       r.leaveCall(self)
       stopWatching(r,self)
