@@ -19,20 +19,22 @@ A self-hosted video room with synchronized playback, text chat, and video calls 
 Requires Git and Node.js 24+. MKV processing requires FFmpeg and ffprobe and removes the server-side MKV after verification. On Windows PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
-git clone --branch v0.9.1 https://github.com/H8R0000/sofaTV.git
+git clone --branch v0.10.0 https://github.com/H8R0000/sofaTV.git
 cd sofaTV
 npm ci
 npm run build
 npm start
 ```
 
-Open [sofaTV](http://127.0.0.1:3210/) on the server. Keep the `media/` directory when updating. It stores videos, watch history, and rooms.
+Open [sofaTV](http://127.0.0.1:3210/) on the server. Keep the `media/` directory when updating. It stores videos, watch history, rooms, and Tailscale profiles.
+
+В [списке участников](docs/PRODUCT.md#профили-и-присутствие) видно, кто в сети и что смотрит. Через Tailscale имя и аватар сохраняются на сервере.
 
 ## sofaTV Desktop для Windows
 
-Для Windows x64 скачайте и запустите [sofaTV-Setup.exe](https://github.com/H8R0000/sofaTV/releases/download/v0.9.1/sofaTV-Setup.exe). Установка для текущего пользователя создаёт ярлыки на рабочем столе и в меню «Пуск». Node.js на компьютере зрителя не требуется. Для доступа через Tailscale подключите его отдельно. При первом запуске введите HTTPS-адрес сервера. Сменить сервер можно через меню «Сервер» или Ctrl+Shift+S.
+Для Windows x64 скачайте и запустите [sofaTV-Setup.exe](https://github.com/H8R0000/sofaTV/releases/download/v0.10.0/sofaTV-Setup.exe). Установка для текущего пользователя создаёт ярлыки на рабочем столе и в меню «Пуск». Node.js на компьютере зрителя не требуется. Для доступа через Tailscale подключите его отдельно. При первом запуске введите HTTPS-адрес сервера. Сменить сервер можно через меню «Сервер» или Ctrl+Shift+S.
 
-Если sofaTV Desktop уже установлена, проверьте версии и папку, затем нажмите «Заменить». Мастер сам удалит прежнюю версию и сохранит профиль. Отменить установку можно до подтверждения. Во время замены файлов дождитесь завершения.
+Если sofaTV Desktop уже установлена, закройте её и проверьте версии и папку. Выберите «Обновить» или «Переустановить», если версии совпадают. Мастер удалит прежнюю версию и сохранит профиль. Отменить установку можно до подтверждения.
 
 ### Запуск из исходников и сборка установщика
 
@@ -44,6 +46,8 @@ npm.cmd run desktop
 ```
 
 Для следующих запусков достаточно второй команды. При первом запуске Electron скачивает свои бинарные файлы.
+
+Установщики собираются на Windows x64 с системным .NET Framework 4.x (WPF и `Framework64\v4.0.30319\csc.exe`). Обе команды сборки установщика запускают тесты мастера. Для самой установки интернет не требуется.
 
 Чтобы заранее заполнить поле первого запуска, запишите HTTPS-адрес одной строкой в `.local-bin/desktop-server.txt` в корне проекта. Файл остаётся вне Git. Сохранённый выбор имеет приоритет. [Проверка подключения, звонка и показа экрана](docs/PRODUCT.md#sofatv-desktop-для-windows).
 
