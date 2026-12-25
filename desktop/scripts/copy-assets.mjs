@@ -7,7 +7,7 @@ function copy(source, target) {
 }
 
 for (const window of readdirSync('src/windows', { withFileTypes: true })) {
-  if (!window.isDirectory()) continue
+  if (!window.isDirectory() || window.name==='viewer') continue
   const page = join('windows', window.name, 'index.html')
   copy(join('src', page), join('dist', page))
 }

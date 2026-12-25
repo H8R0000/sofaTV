@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Volume2 } from 'lucide-react'
 import { FullscreenButton } from '../player/FullscreenButton'
+import { MiniButton } from '../player/MiniButton'
 import { toggleRoomFullscreen } from '../player/fullscreen.ts'
 
 export function ScreenPlayer({name,stream,local,joined,stop}:{
@@ -33,6 +34,7 @@ export function ScreenPlayer({name,stream,local,joined,stop}:{
             <input type="range" min="0" max="100" defaultValue="100" aria-label="Громкость трансляции"
               onChange={event=>{if(video.current) video.current.volume=Number(event.target.value)/100}}/>
           </>}
+          {stream && <MiniButton video={video}/>}
           <FullscreenButton/>
         </div>
       </div>

@@ -1,4 +1,25 @@
 /* Keep the player, media streams and chat mounted throughout fullscreen. */
+html[data-mini],html[data-mini] body { overflow:hidden; background:black }
+html[data-mini] .dashboard { display:block; padding:0; margin:0; width:100% }
+html[data-mini] .dashboard>:not(.workspace),
+html[data-mini] .roomLayout>:not(.stage),
+html[data-mini] .stage>.bar { display:none }
+html[data-mini] .workspace .roomLayout { display:block; padding:0 }
+html[data-mini] .roomLayout .stage {
+  position:fixed; inset:0; z-index:1000; padding:0; width:100%; height:100%; background:black
+}
+html[data-mini] .roomLayout .stage .screen {
+  position:relative; height:100%; min-height:0; width:100%; overflow:hidden
+}
+html[data-mini] .screen :is(video,iframe) { height:100%; object-fit:contain; aspect-ratio:auto }
+html[data-mini] .screen :is(.controls,.row,.preferences) { display:contents }
+html[data-mini] .screen :is(.controls,.row,.preferences)>:not(.row,.preferences,[data-mini]) { display:none }
+html[data-mini] .screen button[data-mini] {
+  position:absolute; top:8px; right:8px; background:#101018cc; color:white; padding:7px;
+  opacity:0; transition:opacity .15s
+}
+html[data-mini] .screen:hover button[data-mini],html[data-mini] button[data-mini]:focus-visible { opacity:1 }
+html[data-mini] .screen button[data-mini]::after { content:'Вернуть' }
 .roomLayout:fullscreen {
   display:grid; grid-template-rows:minmax(0,1fr); background:#000; border-radius:3px;
   grid-template-columns:minmax(0,1fr) 1px min(var(--sidebar,310px),32vw);
@@ -13,6 +34,7 @@
 .roomLayout:fullscreen .peopleCard { display:contents }
 .roomLayout:fullscreen .member { min-height:0; flex:0 1 auto; aspect-ratio:16/9; width:100%; background:black }
 .roomLayout:fullscreen .camera { height:100%; max-height:none; margin:0; border-radius:0 }
+.roomLayout:fullscreen .cameraTile { height:100% }
 .roomLayout:fullscreen .chatCard { flex:1 0 min(160px,35%); border:0; border-radius:0; padding:10px; background:transparent }
 .roomLayout:fullscreen .chatLog { border:0 }
 .roomLayout:fullscreen .screen video { object-fit:contain; height:0 }

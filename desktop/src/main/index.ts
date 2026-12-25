@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, Tray } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, screen, session, Tray } from 'electron'
 import { preferences, shouldHide } from './preferences.ts'
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
@@ -95,9 +95,35 @@ async function start() {
 
   function createViewer(origin: string) {
     const viewer = new BrowserWindow({
-      width: 1280, height: 820, show: false, backgroundColor: '#171620', webPreferences
+      width: 1280, height: 820, show: false, backgroundColor: '#171620',
+      webPreferences:{...webPreferences,preload:join(import.meta.dirname,'../windows/viewer/preload.cjs')}
     })
     const contents = viewer.webContents
+    let previous:{bounds:Electron.Rectangle,maximized:boolean}|undefined
+    function leaveMini() {
+      if (!previous || viewer.isDestroyed()) return
+      viewer.setAlwaysOnTop(false)
+      viewer.setMenuBarVisibility(true)
+      viewer.setBounds(previous.bounds)
+      if (previous.maximized) viewer.maximize()
+      previous=undefined
+    }
+    contents.on('did-start-navigation',details=>{
+      if (details.isMainFrame && !details.isSameDocument) leaveMini()
+    })
+    contents.on('render-process-gone',leaveMini)
+    contents.ipc.on('mini-view',(event,enabled)=>{
+      if (viewer!==currentViewer || event.senderFrame!==contents.mainFrame ||
+          URL.parse(contents.getURL())?.origin!==origin) return
+      if (!enabled) return leaveMini()
+      if (previous) return
+      const area=screen.getDisplayMatching(viewer.getBounds()).workArea
+      previous={bounds:viewer.getNormalBounds(),maximized:viewer.isMaximized()}
+      if (previous.maximized) viewer.unmaximize()
+      viewer.setMenuBarVisibility(false)
+      viewer.setBounds({width:448,height:284,x:area.x+area.width-468,y:area.y+area.height-304})
+      viewer.setAlwaysOnTop(true)
+    })
     contents.on('page-title-updated',event=>event.preventDefault())
     viewer.setTitle('SofaTV')
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))

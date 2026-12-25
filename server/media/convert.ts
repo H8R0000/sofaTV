@@ -7,6 +7,7 @@ import { canFit } from '../../shared/storage.ts'
 import { ffmpeg, prepareStream, tool } from './stream.ts'
 
 type Track={
+  color_transfer?:string,
   codec_name?:string, codec_type:string, pix_fmt?:string, duration?:string,
   tags?:{language?:string,title?:string,filename?:string,mimetype?:string}, disposition?:{forced?:number,attached_pic?:number}
 }
@@ -17,6 +18,25 @@ async function probe(path:string,source=false):Promise<{streams:Track[],format:{
   return JSON.parse(stdout)
 }
 class ImportError extends Error {}
+
+async function videoPlan(track:Track,sourceArgs:string[]) {
+  if(track.codec_name==='h264' && track.pix_fmt==='yuv420p')
+    return {input:[],output:['-c:v','copy'],weight:20}
+  const device='/dev/dri/renderD128'
+  if(process.platform==='linux' && existsSync(device)) {
+    const input=['-hwaccel','vaapi','-hwaccel_device',device,'-hwaccel_output_format','vaapi']
+    const hdr=['smpte2084','arib-std-b67'].includes(track.color_transfer ?? '')
+    const filter=hdr?'tonemap_vaapi=format=nv12:p=bt709:t=bt709:m=bt709':'scale_vaapi=format=nv12'
+    const output=['-vf',filter,'-c:v','h264_vaapi','-qp','22']
+    try {
+      await ffmpeg([...input,...sourceArgs,...output,'-frames:v','12','-f','null','-'])
+      return {input,output,weight:55}
+    } catch {
+      // Драйвер может поддерживать декодирование, но не HDR или запись H.264.
+    }
+  }
+  return {input:[],output:['-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','-threads','2'],weight:85}
+}
 
 export function fontAttachment(track:Track) {
   if (track.codec_type!=='attachment') return false
@@ -68,27 +88,30 @@ export async function convert(source:string,free:()=>number,stage:(value:string,
   if (videos.length!==1 || videos[0].disposition?.attached_pic || !audio.length ||
     tracks.length!==1+audio.length+subtitles.length || !(duration>0 && Number.isFinite(duration)))
     throw new ImportError('Неподдерживаемые дорожки MKV')
-  const copy=videos[0].codec_name==='h264' && videos[0].pix_fmt==='yuv420p'
+  const sourceArgs=['-f','matroska','-i',source,'-map_chapters','-1','-map','0:v:0']
+  const plan=await videoPlan(videos[0],sourceArgs)
+  const copy=plan.output.includes('copy')
   const estimate=2*Math.max(Number(original.size),copy?0:duration*1000000)+duration*(audio.length+1)*24000
   if (!canFit(free(),estimate)) throw new ImportError('Недостаточно места')
   const temp=await mkdtemp(join(dirname(source),'.convert-'))
   try {
     const file=join(temp,name)
-    stage('Подготовка MP4',0)
+    const stageName=plan.input.length?'Подготовка MP4 · GPU':copy?'Подготовка MP4':'Подготовка MP4 · CPU'
+    stage(stageName,0)
     // FFmpeg otherwise adds a chapter data stream to the two-track MP4.
-    const args=['-f','matroska','-i',source,'-map_chapters','-1','-map','0:v:0','-map','0:a:0',
-      ...(copy?['-c:v','copy']:['-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','-threads','2']),
+    const args=[...plan.input,...sourceArgs,'-map','0:a:0',...plan.output,
       '-c:a','aac','-ac','2','-b:a','192k','-movflags','+faststart',file]
     subtitles.forEach((code,i)=>args.push('-map','0:s:'+i,'-c:s','webvtt',file+'.'+code+'.vtt'))
-    await ffmpeg(args,seconds=>stage('Подготовка MP4',20*Math.min(1,seconds/duration)))
+    const afterVideo=(value:number)=>plan.weight+(value-20)*(100-plan.weight)/80
+    await ffmpeg(args,seconds=>stage(stageName,plan.weight*Math.min(1,seconds/duration)))
     for(const code of subtitles) {
       const vtt=await readFile(file+'.'+code+'.vtt','utf8')
       if (!vtt.startsWith('WEBVTT') || !vtt.includes('-->')) throw new ImportError('Ошибка проверки субтитров')
     }
-    stage('Озвучки',20)
+    stage('Озвучки',plan.weight)
     const labels=audio.map((t,i)=>t.tags?.title || (t.tags?.language || 'Аудио')+' '+(i+1))
-    await prepareStream(file,source,labels,file,{duration,report:fraction=>stage('Озвучки',20+15*fraction)})
-    stage('Проверка MP4',35)
+    await prepareStream(file,source,labels,file,{duration,report:fraction=>stage('Озвучки',afterVideo(20+15*fraction))})
+    stage('Проверка MP4',afterVideo(35))
     const valid=(seconds:number)=>Math.abs(seconds-duration)<=Math.min(2,duration*0.1)
     const mp4=await probe(file)
     if (!valid(Number(mp4.format.duration)) || mp4.streams.length!==2 ||
@@ -99,10 +122,10 @@ export async function convert(source:string,free:()=>number,stage:(value:string,
       if (!valid(seconds) || !list.includes('#EXT-X-ENDLIST')) throw new ImportError('Неполный поток')
     }
     await ffmpeg(verificationArgs(file,false),
-      seconds=>stage('Проверка MP4',35+5*Math.min(1,seconds/duration)))
-    stage('Проверка HLS',40)
+      seconds=>stage('Проверка MP4',afterVideo(35+5*Math.min(1,seconds/duration))))
+    stage('Проверка HLS',afterVideo(40))
     await ffmpeg(verificationArgs(join(file+'.hls','master.m3u8'),true),
-      seconds=>stage('Проверка HLS',40+60*Math.min(1,seconds/duration)))
+      seconds=>stage('Проверка HLS',afterVideo(40+60*Math.min(1,seconds/duration))))
     const now=lstatSync(source,{bigint:true})
     if (original.ino!==now.ino || original.size!==now.size || original.mtimeNs!==now.mtimeNs ||
         existsSync(target) || existsSync(join(dirname(source),name))) throw new ImportError('Файл изменился')

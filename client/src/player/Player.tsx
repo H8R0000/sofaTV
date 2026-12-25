@@ -5,6 +5,7 @@ import { Timeline } from './Timeline'
 import { useVideoSource } from './useVideoSource'
 import { Pause, Play, Volume2, VolumeX, RotateCcw, RotateCw, Download, FolderOpen } from 'lucide-react'
 import { FullscreenButton } from './FullscreenButton'
+import { MiniButton } from './MiniButton'
 import { videoClicks } from './fullscreen.ts'
 import { positionAt, type Playback, type Command, type Movie, type BufferCommand, type SubtitleCode } from '../../../shared/playback.ts'
 import { syncPlayer, htmlPlayer, adjustMp4Rate, adjustVolume, matchesCopy, type VideoPlayer } from './playbackControl.ts'
@@ -196,6 +197,7 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle,c
           </label>}
           {children}
         </PlayerSettings>
+        <MiniButton video={video}/>
         <FullscreenButton/>
         </div>
       </div>

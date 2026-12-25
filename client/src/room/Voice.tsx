@@ -1,7 +1,10 @@
 import { createPortal } from 'react-dom'
 import { Avatar } from '../app/Appearance'
 import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
-import { MonitorUp, MonitorOff } from 'lucide-react'
+import { MonitorUp, MonitorOff, ArrowLeft, Expand } from 'lucide-react'
+import { MiniButton } from '../player/MiniButton'
+import { FullscreenButton } from '../player/FullscreenButton'
+import { toggleRoomFullscreen } from '../player/fullscreen.ts'
 import { ScreenPlayer } from './ScreenPlayer'
 import { useScreen } from './useScreen'
 import { screenChannels, type ScreenChannels } from './screen.ts'
@@ -12,14 +15,26 @@ import { callAction, callPing, signalBars, canJoinCall, roomPeople, callingElsew
 
 export type Signal = {type:'signal',from:string,data:RTCSessionDescriptionInit}
 
-function Camera({stream,self}:{stream:MediaStream,self:boolean}) {
+function Camera({stream,self,back}:{stream:MediaStream,self:boolean,back?:()=>void}) {
   const ref=useRef<HTMLVideoElement>(null)
   useEffect(()=>{
     const el=ref.current!
     el.srcObject=stream
     return ()=>{el.srcObject=null}
   },[stream])
-  return <video className={self?'camera mirror':'camera'} ref={ref} autoPlay muted playsInline/>
+  const video=<video className={self?'camera mirror':'camera'} ref={ref} autoPlay muted playsInline
+    onDoubleClick={back?e=>void toggleRoomFullscreen(e.currentTarget).catch(()=>{}):undefined}/>
+  if (!back) return video
+  return <section className="stage cameraStage">
+    <div className="screen liveScreen">
+      {video}
+      <div className="controls"><div className="row">
+        <button onClick={back}><ArrowLeft size={18}/>Назад</button>
+        <MiniButton video={ref}/>
+        <FullscreenButton/>
+      </div></div>
+    </div>
+  </section>
 }
 
 function useSpeaking(stream:MediaStream|null,context:AudioContext|null) {
@@ -60,6 +75,11 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
   const link=useRef<ReturnType<typeof cameraLink>|null>(null)
   const [camera,setCamera]=useState<MediaStream|null>(null)
   const [partnerCamera,setPartnerCamera]=useState<MediaStream|null>(null)
+  const [focus,setFocus]=useState<MediaStream|null>(null)
+  const layout=people?.closest('.roomLayout')
+  useEffect(()=>{
+    if (!people || (focus!==camera && focus!==partnerCamera)) setFocus(null)
+  },[people,focus,camera,partnerCamera])
   const [requesting,setRequesting]=useState(false)
   const alive=useRef(true)
   const joined=room.voice.includes(room.self)
@@ -268,7 +288,12 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
               }}/>
           </label>
         </div>}
-        {stream && (panel==='room' || !people) && <Camera stream={stream} self={self}/>}
+        {stream && panel==='room' && <button className="cameraTile" aria-pressed={focus===stream}
+          title={focus===stream?'Назад':'На главный экран · '+room.names[index]}
+          onClick={()=>setFocus(focus===stream?null:stream)}>
+          <Camera stream={stream} self={self}/><Expand size={18}/>
+        </button>}
+        {stream && panel==='menu' && !people && <Camera stream={stream} self={self}/>}
       </div>
     })}
   </>
@@ -278,6 +303,8 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
   const status=bars?'Пинг до собеседника · '+ping+' мс':connected?'На связи':other?'Соединение':'В звонке один участник'
   return <>
     <audio ref={audio}/>
+    {layout && focus && (focus===camera || focus===partnerCamera) &&
+      createPortal(<Camera stream={focus} self={focus===camera} back={()=>setFocus(null)}/>,layout)}
     {stage && room.presenter && createPortal(<ScreenPlayer key={room.presenter}
       name={room.names[room.members.indexOf(room.presenter)]} local={local} joined={joined}
       stream={local?screen.capture:joined?incoming:null} stop={screen.stop}/>,stage)}

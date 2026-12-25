@@ -32,6 +32,11 @@ header>.brand { margin-right:auto }
 .memberLine { display:flex; align-items:center; gap:3px }
 .camera { display:block; width:100%; aspect-ratio:16/9; max-height:clamp(80px,calc(50cqh - 108px),320px); object-fit:contain; background:var(--base); border-radius:0; margin-bottom:5px }
 .camera.mirror { transform:scaleX(-1) }
+.cameraTile { display:block; position:relative; width:100%; padding:0; border-radius:0 }
+.cameraTile svg { position:absolute; right:6px; bottom:6px; padding:4px; width:26px; height:26px; color:white; background:#0009; border-radius:4px }
+.cameraTile[aria-pressed=true] svg { background:var(--accent); color:var(--base) }
+.roomLayout:has(>.cameraStage)>:is(.stage:not(.cameraStage),.shelf) { display:none !important }
+.cameraStage .screen .camera { max-height:none; height:0; aspect-ratio:auto; margin:0; background:black }
 .roomPanel h2 { display:flex; align-items:center; gap:9px }
 .roomPanel h2 { font-size:17px; margin-bottom:14px }
 .roomPanel h2 svg,.chatLog strong { color:var(--accent) }

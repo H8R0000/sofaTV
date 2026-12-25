@@ -3,6 +3,7 @@ import { Play, Pause, RotateCcw, RotateCw } from 'lucide-react'
 import { PlayerSettings } from './PlayerSettings'
 import { useShortcuts } from './useShortcuts'
 import { FullscreenButton } from './FullscreenButton'
+import { MiniButton } from './MiniButton'
 import { type Command, type Playback } from '../../../shared/playback.ts'
 import { origin } from '../../../shared/sources.ts'
 import { rutubePlayer, readEvent } from './rutube.ts'
@@ -144,6 +145,7 @@ export function RutubePlayer({videoId,state,send,children}: {
         <button disabled={!ready} title="Вперёд на 10 секунд" onClick={()=>seek(current+10)}><RotateCw/></button>
         <time>{clock(drag ?? current)} / {duration ? clock(duration) : '–:–'}</time>
         <PlayerSettings ready={ready} sync={()=>align(true)}>{children}</PlayerSettings>
+        <MiniButton/>
         <FullscreenButton/>
       </div>
     </div>
