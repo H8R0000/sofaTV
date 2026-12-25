@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ChevronDown, LayoutGrid, List, Film, Play, RotateCcw, Search, TvMinimalPlay, Layers } from 'lucide-react'
 import { catalog, featuredMovie, type Card } from './catalog.ts'
+import { queueSummary, timeLeft } from './imports.ts'
+import { compareImports } from '../../../shared/imports.ts'
+import { ArrowUpToLine } from 'lucide-react'
 import { Frame } from './Frame'
 import { Dialog } from '../ui/Dialog'
 import { Remove, Removal, type Selection } from './Removal'
@@ -11,6 +14,7 @@ type Props = {
   select: (id: string, resume?: boolean) => void
   historyOnly?: boolean
   refresh: () => void
+  prioritize: (id:string)=>void
 }
 
 function stamp(seconds: number) {
@@ -41,7 +45,7 @@ function Episodes({card,select,close,choose}:{card:Card,select:Props['select'],c
   </Dialog>
 }
 
-export function Home({room, select, refresh, historyOnly}: Props) {
+export function Home({room, select, refresh, prioritize, historyOnly}: Props) {
   const [list,setList]=useState(false)
   const [series,setSeries]=useState('')
   const [removal,setRemoval]=useState<Selection>()
@@ -64,7 +68,9 @@ export function Home({room, select, refresh, historyOnly}: Props) {
   const hero = room.presenter ? undefined : featuredMovie(recent,active)
   const history = recent.filter(m => m.progress && m.id !== active?.id)
   const cards=catalog(library)
-  const jobs=library.filter(m=>m.pending)
+  const jobs=library.filter(m=>m.pending).sort(compareImports)
+  const nextJob=jobs.find(m=>!m.stage && !m.problem)
+  const queue=queueSummary(jobs)
   const opened=cards.find(c=>c.title===series && c.episodes.length)
   const term=query.toLowerCase().trim()
   const matches=cards.filter(c=>c.title.toLowerCase().includes(term) || c.episodes.some(e=>e.movie.title.toLowerCase().includes(term)))
@@ -140,10 +146,23 @@ export function Home({room, select, refresh, historyOnly}: Props) {
           <button title="Списком" aria-label="Списком" aria-pressed={list} onClick={()=>setList(true)}><List size={18}/></button>
         </>}
       </div>
-      {!!jobs.length && <div className="jobs" aria-live="polite">
-        {jobs.map(m=><div key={m.id}>
+      {!!jobs.length && <div className="jobs" role="group" aria-label="Обработка MKV">
+        {queue && queue.total>1 && <div className="queueTotal">
+          <strong>Готово {queue.completed} из {queue.total}</strong>
+          <progress aria-label="Вся очередь" max={100} value={queue.percent}/>
+          <small>{queue.remaining!==undefined && timeLeft(queue.remaining)}<b>{queue.percent}%</b></small>
+        </div>}
+        {jobs.map(m=><div key={m.id} className={m.problem?'jobError':m.stage?'jobActive':'jobWaiting'}>
           <span className="title" title={m.title}>{m.title}</span>
-          <small>{m.problem || m.stage || 'В очереди'}</small>
+          <small>
+            {m.problem || m.stage || (m===nextJob && queue?'Далее':'В очереди')}
+            {m.conversion?.remaining!==undefined && <span>{timeLeft(m.conversion.remaining)}</span>}
+            {m.conversion && <b>{m.conversion.percent}%</b>}
+          </small>
+          {!m.problem && <progress aria-label={m.title} max={100} value={m.conversion?.percent ?? 0}/>}
+          {queue && !m.stage && !m.problem && m!==nextJob &&
+            <button title="Обработать первой" aria-label={'Обработать первой · '+m.title}
+              onClick={()=>prioritize(m.id)}><ArrowUpToLine size={16}/></button>}
           {m.problem && <button onClick={refresh}>Повторить</button>}
           {m.problem && <Remove label={m.title+'.mkv'} movies={[m]} choose={setRemoval}/>}
         </div>)}

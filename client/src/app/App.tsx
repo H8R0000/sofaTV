@@ -90,6 +90,7 @@ export function App() {
   const me=room.members.indexOf(room.self)
   const section=catalogTab(tab,!!selected,!!room.presenter)
   const catalog=section && <Dashboard room={room} tab={section} revision={revision} upload={addButton}
+    prioritize={id=>send({type:'prioritize',id})}
     select={select} progress={progress}
     link={()=>{setError('');setLinking(true)}}
     refresh={()=>{send({type:'refresh'});setRevision(n=>n+1)}}/>

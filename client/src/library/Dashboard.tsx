@@ -11,6 +11,7 @@ type Props = {
   upload: ReactNode
   progress:number|null
   refresh: ()=>void
+  prioritize: (id:string)=>void
   select: (id:string,resume?:boolean)=>void
   link: ()=>void
 }
@@ -29,7 +30,7 @@ function LibraryMenu({id,children,target}:{id:string,children:ReactNode,target?:
     }}>{children}</div>
 }
 
-export function Dashboard({room,tab,revision,upload,progress,refresh,select,link}:Props) {
+export function Dashboard({room,tab,revision,upload,progress,refresh,prioritize,select,link}:Props) {
   const [menu,setMenu]=useState<HTMLDivElement|null>(null)
   const library=tab==='library'
   const empty=!room.current && !room.presenter && !room.movies.some(m=>!m.pending && (!m.rutube || m.saved || m.progress))
@@ -57,7 +58,7 @@ export function Dashboard({room,tab,revision,upload,progress,refresh,select,link
         {progress!==null && <small role="status">Загружаем файл · {progress}%</small>}
         <Downloads page={tab==='downloads'} menu={menu}/>
       </div>}
-      {tab!=='downloads' && <Home room={room} select={select} refresh={refresh}
+      {tab!=='downloads' && <Home room={room} select={select} refresh={refresh} prioritize={prioritize}
         historyOnly={tab==='history'}/>}
   </div>
 }

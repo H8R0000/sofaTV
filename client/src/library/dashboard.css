@@ -14,13 +14,31 @@
 .length svg { vertical-align:middle }
 .dashboard .tools { row-gap:12px }
 .jobs { margin:0 0 18px; border:1px solid var(--line); background:var(--fill); border-radius:3px; padding:4px 14px }
-.jobs>div { display:flex; align-items:center; gap:12px; min-height:44px; font-size:14px }
+.jobs>div { display:flex; align-items:center; gap:8px 14px; padding:12px 0; font-size:14px; font-variant-numeric:tabular-nums }
 .jobs>div+div { border-top:1px solid var(--line) }
-.jobs small { margin-left:auto; flex:none; color:var(--accent) }
+.jobs small { margin-left:auto; flex:none; font-size:13px }
+.jobs .queueTotal { padding:16px 0 }
+.queueTotal strong { flex:none }
+.jobs progress { min-width:0; border-radius:4px; background:var(--line); accent-color:var(--online) }
+.jobs progress::-webkit-progress-value { background:var(--online) }
+.jobs progress::-moz-progress-bar { background:var(--online) }
+.jobs .jobActive { display:grid; grid-template-columns:minmax(0,1fr) auto }
+.jobActive progress { grid-column:1/-1 }
+.jobs b,.jobs .jobActive small { color:var(--online) }
+.jobs b { min-width:4ch; text-align:right }
+.jobs small span { color:var(--muted) }
+.jobs .jobWaiting progress { width:clamp(48px,9vw,120px); flex:none }
+.jobs .jobWaiting .title { color:var(--muted) }
+.jobs .jobWaiting button { color:var(--cool); flex:none }
+.jobs .jobError small { color:var(--danger) }
 .jobs button { padding:6px; font-size:13px }
 .jobs .removeVideo { margin-left:0 }
-@media(max-width:600px) {
+@container (max-width:620px) {
   .jobs>div { flex-wrap:wrap; padding:10px 0; gap:6px }
+  .jobs .jobActive { display:flex }
+  .jobs .queueTotal progress { order:1 }
+  .jobs .queueTotal small { margin-left:auto }
+  .jobs .jobError small { flex:1 1 140px }
   .jobs .title { width:100% }
   .jobs small { margin:0 auto 0 0 }
 }

@@ -4,6 +4,7 @@ import { rutubeId } from '../../shared/sources.ts'
 import type { Library } from '../library/library.ts'
 import { Room, type openRooms } from './rooms.ts'
 import { isAvatar } from '../../shared/avatars.ts'
+import { prioritize } from '../../shared/imports.ts'
 import { openProfiles, presence, type Session } from './profiles.ts'
 
 function animalName(taken:string[]) {
@@ -109,6 +110,10 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
         session.library=input.library
         session.idle=input.idle
         return broadcast(r)
+      }
+      if (input.type==='prioritize' && 'id' in input && typeof input.id==='string') {
+        prioritize([...library.imports.values()],input.id)
+        return broadcast()
       }
       if (input.type === 'refresh') {
         refresh()

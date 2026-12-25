@@ -2,16 +2,54 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join,resolve } from 'node:path'
 import { createApp } from '../app.ts'
-import { convert } from './convert.ts'
+import { convert, fontAttachment, verificationArgs } from './convert.ts'
+import { conversionProgress } from './imports.ts'
+import { ffmpeg as runWithProgress } from './stream.ts'
 import type { Snapshot } from '../../shared/playback.ts'
+
+test('unknown font codecs require both the font MIME and matching extension',()=>{
+  const attachment=(filename:string,mimetype:string,codec_name?:string)=>
+    fontAttachment({codec_type:'attachment',codec_name,tags:{filename,mimetype}})
+  assert.ok(attachment('GandhiSans-Bold.otf','font/otf','unknown'))
+  assert.ok(attachment('tahomaitalic.ttf','font/ttf'))
+  assert.ok(!attachment('notes.txt','font/ttf'))
+  assert.ok(!attachment('font.ttf','font/otf'))
+  assert.ok(!attachment('font.ttf','text/plain'))
+  assert.ok(!attachment('font.ttf','font/ttf','other'))
+})
+
+test('verification decodes video once in HLS and checks sound in both outputs',()=>{
+  const mp4=verificationArgs('movie.mp4',false)
+  const hls=verificationArgs('master.m3u8',true)
+  assert.deepEqual(mp4.slice(mp4.indexOf('-c:v'),mp4.indexOf('-c:v')+2),['-c:v','copy'])
+  assert.ok(!hls.includes('copy'))
+  for (const args of [mp4,hls]) {
+    assert.ok(args.includes('0:a') && args.includes('0:v'))
+    assert.ok(!args.includes('-c:a'))
+  }
+})
+
+test('import estimates wait for samples and never report completion before publication',()=>{
+  assert.equal(conversionProgress(5,1,0,0).remaining,undefined)
+  assert.deepEqual(conversionProgress(25,30,0,0),{percent:25,completed:0,remaining:90,average:120})
+  assert.equal(conversionProgress(50,60,2,200).average,100)
+  assert.equal(conversionProgress(100,120,0,0).percent,99)
+})
 
 const local=resolve('.local-bin/ffmpeg.exe')
 const ffmpeg=existsSync(local)?local:'ffmpeg'
 const skip=spawnSync(ffmpeg,['-version']).status!==0 && 'FFmpeg отсутствует'
+
+test('FFmpeg reports intermediate positions before finishing', {skip,timeout:10000},async()=>{
+  const positions:number[]=[]
+  await runWithProgress(['-re','-f','lavfi','-i','color=size=64x64:duration=1.5','-f','null','-'],seconds=>positions.push(seconds))
+  assert.ok(positions.some(t=>t>0 && t<1.4))
+  assert.ok(positions.at(-1)!>=1.4)
+})
 
 test('MKV queue skips a broken file and publishes audio and ASS subtitles with attached fonts',
   {skip,timeout:30000},async t=>{
@@ -31,27 +69,39 @@ test('MKV queue skips a broken file and publishes audio and ASS subtitles with a
     '-map','0:v','-map','1:a','-map','1:a','-map','2:s','-map','2:s','-map','2:s',
     '-c:v','libx264','-c:a','aac','-c:s','ass',
     '-attach',font,'-metadata:s:t:0','mimetype=application/x-truetype-font',
-    '-attach',font,'-metadata:s:t:1','mimetype=application/vnd.ms-opentype','-metadata:s:t:1','filename=other.otf',
+    '-attach',font,'-metadata:s:t:1','mimetype=font/otf','-metadata:s:t:1','filename=other.otf',
+    '-attach',font,'-metadata:s:t:2','mimetype=font/ttf','-metadata:s:t:2','filename=sample.ttf',
     '-metadata:s:s:1','language=rus','-metadata:s:s:2','language=eng',
     '-metadata:s:a:0','title=LF','-metadata:s:a:1','title=Jap','-metadata:s:s:0','language=rus',file])
   await assert.rejects(convert(file,()=>0,()=>{}),/Недостаточно места/)
   assert.ok(existsSync(file))
+  await copyFile(file,join(dir,'Demo.S01E03.mkv'))
   const app=createApp(dir)
   await app.ready()
+  const percents:number[]=[]
+  const transitions:(number|undefined)[]=[]
   t.after(async()=>{for(const socket of app.websocketServer.clients) socket.terminate();await app.close()})
   const state=await new Promise<Snapshot>((res,rej)=>{
     const timer=setTimeout(()=>rej(Error('No conversion result')),12000)
     app.injectWS('/room',{headers:{host:'localhost'}},{onInit:ws=>ws.on('message',raw=>{
       const snap:Snapshot=JSON.parse(String(raw))
+      const current=snap.movies.find(m=>m.title==='Demo.S01E02')
+      if (current?.conversion) percents.push(current.conversion.percent)
       const error=snap.movies.find(m=>m.title==='Demo.S01E02')?.problem
       if(error) { clearTimeout(timer); rej(Error(error)); return }
-      if(snap.movies.some(m=>m.stream) && snap.movies.some(m=>m.problem)) {
+      const ready=snap.movies.filter(m=>m.stream).length
+      if (ready===1) transitions.push(snap.movies.find(m=>m.conversion)?.conversion?.completed)
+      if(ready===2 && snap.movies.some(m=>m.problem)) {
         clearTimeout(timer)
         res(snap)
       }
     })}).catch(rej)
   })
-  assert.equal(state.movies.length,2)
+  assert.equal(state.movies.length,3)
+  assert.ok(transitions.length>0 && transitions.every(n=>n===1),'queue counter lost between episodes')
+  assert.ok(percents.some(p=>p>0 && p<100),'no conversion progress over WebSocket')
+  assert.deepEqual(percents,[...percents].sort((a,b)=>a-b))
+  assert.ok(state.movies.every(m=>!m.conversion))
   assert.equal(await readFile(bad,'utf8'),'broken')
   assert.equal(existsSync(file),false)
   const movie=state.movies.find(m=>m.stream)!
