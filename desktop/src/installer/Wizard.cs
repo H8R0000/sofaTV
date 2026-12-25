@@ -41,7 +41,7 @@ sealed class Wizard {
         Window.Height *= scale;
         Window.Icon = Find<Image>("Owl").Source = Picture("owl.png");
         Find<TextBlock>("Heading").Text = previous == version ? "Переустановить?" :
-            update ? "Обновить sofaTV?" : "Установить sofaTV?";
+            update ? "Обновить SofaTV?" : "Установить SofaTV?";
         Find<TextBlock>("Previous").Text = update ? previous + "  →  " : "";
         Find<TextBlock>("Version").Text = version;
         Find<TextBlock>("Description").Text = update
@@ -60,7 +60,7 @@ sealed class Wizard {
 
     static bool AppRunning() {
         using (var current = Process.GetCurrentProcess()) {
-            foreach (var app in Process.GetProcessesByName("sofaTV Desktop")) {
+            foreach (var app in Process.GetProcessesByName("SofaTV").Concat(Process.GetProcessesByName("sofaTV Desktop"))) {
                 using (app) {
                     try {
                         if (app.SessionId == current.SessionId) return true;
@@ -79,13 +79,13 @@ sealed class Wizard {
             return;
         }
         if (appRunning) {
-            Find<TextBlock>("Description").Text = "Закройте sofaTV через «Выйти» в трее или крестиком в старой версии. Повторите попытку.";
+            Find<TextBlock>("Description").Text = "Закройте SofaTV через «Выйти» в трее или крестиком в старой версии. Повторите попытку.";
             return;
         }
         Busy = true;
         foreach (var name in new[] { "Primary", "Cancel", "Exit", "Previous" })
             Find<FrameworkElement>(name).Visibility = Visibility.Hidden;
-        Find<TextBlock>("Heading").Text = update ? "Обновляем sofaTV" : "Устанавливаем sofaTV";
+        Find<TextBlock>("Heading").Text = update ? "Обновляем SofaTV" : "Устанавливаем SofaTV";
         Find<Border>("Meter").Visibility = Visibility.Visible;
         Refresh();
         File.WriteAllText(Path.Combine(root, "confirmed"), "");
@@ -97,9 +97,9 @@ sealed class Wizard {
             Busy = false;
             finished = true;
             Find<TextBlock>("Heading").Text = "Всё готово!";
-            Find<TextBlock>("Description").Text = update ? "sofaTV обновлена. Ваш профиль и настройки сохранены."
-                : "sofaTV установлена. Для входа понадобится адрес сервера.";
-            Find<TextBlock>("Label").Text = "Запустить sofaTV";
+            Find<TextBlock>("Description").Text = update ? "SofaTV обновлена. Ваш профиль и настройки сохранены."
+                : "SofaTV установлена. Для входа понадобится адрес сервера.";
+            Find<TextBlock>("Label").Text = "Запустить SofaTV";
             Find<TextBlock>("Version").Text = version;
             Find<Border>("Meter").Visibility = Visibility.Hidden;
             Find<Button>("Primary").Margin = new Thickness(0);
@@ -133,7 +133,7 @@ sealed class Wizard {
                 bool interrupted = Busy;
                 Busy = false;
                 Window.Close();
-                if (interrupted) MessageBox.Show("Установка прервалась. Запустите установщик снова.", "sofaTV");
+                if (interrupted) MessageBox.Show("Установка прервалась. Запустите установщик снова.", "SofaTV");
                 return;
             }
             if (frame % 3 == 0) Refresh();
@@ -156,7 +156,7 @@ sealed class Wizard {
                 return wizard.Run(parent);
             }
         } catch (Exception error) {
-            MessageBox.Show(error.Message, "sofaTV Desktop", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(error.Message, "SofaTV", MessageBoxButton.OK, MessageBoxImage.Error);
             return 2;
         }
     }

@@ -9,7 +9,7 @@ ipcRenderer.on('state', (_, current: string, state: UpdateState) => {
     idle: 'Обновления', checking: 'Проверяем обновления…', current: 'У вас последняя версия',
     available: 'Доступна версия ' + state.version, downloading: 'Загрузка · ' + state.percent + '%',
     cancelled: 'Загрузка отменена', installing: 'Открываем установщик…',
-    error: 'Не удалось обновить sofaTV', dev: 'Запуск из исходников'
+    error: 'Не удалось обновить SofaTV', dev: 'Запуск из исходников'
   }
   document.querySelector('h1')!.textContent = titles[state.phase]
   hint.textContent = ''

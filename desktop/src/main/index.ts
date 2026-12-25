@@ -1,12 +1,20 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, session, Tray } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, session, Tray } from 'electron'
 import { preferences, shouldHide } from './preferences.ts'
 import { join } from 'node:path'
+import { mkdirSync } from 'node:fs'
 import { address, connect, startup } from './server.ts'
 import { setupMedia } from './permissions.ts'
 import { setupUpdates } from './update-window.ts'
 
 const webPreferences = { sandbox: true, contextIsolation: true, nodeIntegration: false }
 
+// Keep the existing Electron profile, including cookies and device permissions.
+if (app.isPackaged) {
+  const profile=join(app.getPath('appData'),'sofaTV Desktop')
+  mkdirSync(profile,{recursive:true})
+  app.setPath('userData',profile)
+  app.setPath('sessionData',profile)
+}
 if (!app.requestSingleInstanceLock()) app.quit()
 else app.whenReady().then(start)
 
@@ -14,7 +22,10 @@ async function start() {
   app.setAppUserModelId('app.sofatv.desktop')
   Menu.setApplicationMenu(null)
   const installed=app.isPackaged && process.platform==='win32'
-  const loginName='sofaTV Desktop'
+  const loginName='SofaTV'
+  if (installed && app.getLoginItemSettings().launchItems.some(item=>item.name==='sofaTV Desktop')) {
+    app.setLoginItemSettings({name:'sofaTV Desktop',openAtLogin:false})
+  }
   function register(enabled:boolean) {
     if (installed) app.setLoginItemSettings({name:loginName,openAtLogin:enabled,enabled,args:['--tray']})
   }
@@ -56,9 +67,12 @@ async function start() {
   }
   app.on('second-instance',restore)
   handleClose(launcher)
-  try {
-    tray=new Tray(await app.getFileIcon(process.execPath,{size:'small'}))
-    tray.setToolTip('sofaTV')
+  function createTray(data:string) {
+    const icon=nativeImage.createFromDataURL(data)
+    if (icon.isEmpty()) throw new Error('Empty tray icon')
+    launcher.setIcon(icon)
+    tray=new Tray(icon)
+    tray.setToolTip('SofaTV')
     tray.on('click',restore)
     tray.setContextMenu(Menu.buildFromTemplate([
       {label:'Открыть',click:restore},
@@ -69,12 +83,7 @@ async function start() {
       {type:'separator'},
       {label:'Выйти',click:()=>app.quit()}
     ]))
-  } catch {
-    hidden=false
-    tray?.destroy()
-    tray=undefined
   }
-  if (!hidden) launcher.show()
   let available: string | undefined
   const openUpdates = setupUpdates(version => {
     if (version === available) return
@@ -89,6 +98,8 @@ async function start() {
       width: 1280, height: 820, show: false, backgroundColor: '#171620', webPreferences
     })
     const contents = viewer.webContents
+    contents.on('page-title-updated',event=>event.preventDefault())
+    viewer.setTitle('SofaTV')
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))
     contents.on('will-navigate', event => {
       if (URL.parse(event.url)?.origin !== origin) event.preventDefault()
@@ -118,13 +129,21 @@ async function start() {
       ]
     }, {
       label: available ? 'Обновление ' + available : 'Обновления',
-      submenu: [{ label: 'Обновления sofaTV', click: openUpdates }]
+      submenu: [{ label: 'Обновления SofaTV', click: openUpdates }]
     }]))
   }
 
   let busy = false
-  ipcMain.handle('startup', event => {
+  ipcMain.handle('startup', (event,icon:string) => {
     if (event.sender === launcher.webContents) {
+      try {
+        if (!tray) createTray(icon)
+      } catch {
+        hidden=false
+        tray?.destroy()
+        tray=undefined
+      }
+      if (!hidden) launcher.show()
       launcher.webContents.send('version', available)
       return startup(file, app.isPackaged
         ? join(process.resourcesPath, 'desktop-server.txt')

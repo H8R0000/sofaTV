@@ -1,5 +1,5 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        Title="sofaTV Desktop" Width="528" Height="494" WindowStartupLocation="CenterScreen"
+        Title="SofaTV" Width="528" Height="494" WindowStartupLocation="CenterScreen"
         WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" Background="Transparent"
         Foreground="#fff7fd" FontSize="16" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
@@ -43,7 +43,7 @@
         <Image Name="Lake" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
         <StackPanel Orientation="Horizontal" Margin="22,16,0,0" VerticalAlignment="Top">
           <Image Name="Owl" Width="28" Height="28"/>
-          <TextBlock Text="sofaTV" FontSize="17" FontWeight="SemiBold" Margin="8,0" VerticalAlignment="Center"/>
+          <TextBlock Text="SofaTV" FontSize="17" FontWeight="SemiBold" Margin="8,0" VerticalAlignment="Center"/>
           <TextBlock Text="Desktop" Foreground="#cbbfe2" FontSize="14" VerticalAlignment="Center"/>
         </StackPanel>
         <Button Name="Exit" Width="32" Height="32" Margin="0,14,18,0" VerticalAlignment="Top"

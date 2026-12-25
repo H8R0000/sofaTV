@@ -1,9 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { preferences, shouldHide } from './preferences.ts'
+
+test('Windows product name is SofaTV',()=>{
+  assert.equal(JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8')).productName,'SofaTV')
+})
 
 test('startup and tray default on and persist independently',()=>{
   const file=join(mkdtempSync(join(tmpdir(),'sofa-settings-')),'preferences.json')

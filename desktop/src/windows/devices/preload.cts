@@ -15,9 +15,9 @@ ipcRenderer.once('devices', (_, origin: string, approved: string[], requested: s
     heading.textContent = 'Доступ к ' + names.join(' и ')
     const icon = document.querySelector('#' + requested[0])!.parentElement!.querySelector('svg')!
     heading.prepend(icon)
-    hint.textContent = 'sofaTV запомнит разрешение для этого сервера.'
+    hint.textContent = 'SofaTV запомнит разрешение для этого сервера.'
   } else {
-    document.title='sofaTV · Настройки'
+    document.title='SofaTV · Настройки'
     document.querySelector('h1')!.style.display='none'
     document.querySelector('nav')!.hidden=false
     const appTab=document.querySelector<HTMLButtonElement>('#appTab')!
@@ -40,7 +40,7 @@ ipcRenderer.once('devices', (_, origin: string, approved: string[], requested: s
       hint.textContent = revoked
         ? 'При сохранении страница перезагрузится и текущий звонок завершится.'
         : application ? (tray.checked?'В трее звонок, камера и показ экрана продолжают работать.':'')
-        : 'Если доступ выключен, sofaTV спросит снова.'
+        : 'Если доступ выключен, SofaTV спросит снова.'
     }
     tray.onchange = audio.onchange = video.onchange = update
     update()

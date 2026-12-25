@@ -24,7 +24,9 @@ for (const window of ['launcher', 'devices', 'picker', 'updates']) {
     assert.ok(files.includes(path), path)
   }
 }
-for (const name of ['owl44.svg', 'fonts/plex400.ttf', 'fonts/plex600.ttf', 'fonts/plex-OFL.txt']) {
+assert.equal(manifest.productName,'SofaTV')
+assert.ok(existsSync(join(output,'win-unpacked/SofaTV.exe')))
+for (const name of ['owl16.svg', 'owl44.svg', 'fonts/plex400.ttf', 'fonts/plex600.ttf', 'fonts/plex-OFL.txt']) {
   assert.ok(files.includes('dist/assets/' + name), name)
 }
 assert.ok(!files.some(name => /\.test\.|permissions\.json|server\.txt|^server\//.test(name)))

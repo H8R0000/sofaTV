@@ -21,7 +21,7 @@ export function setupMedia(session: Session, file: string, settings:Preferences)
       if (revoked) viewer.reload()
       return true
     } catch {
-      if (!viewer.isDestroyed()) dialog.showErrorBox('sofaTV', 'Не удалось сохранить настройки.')
+      if (!viewer.isDestroyed()) dialog.showErrorBox('SofaTV', 'Не удалось сохранить настройки.')
       return false
     } finally {
       prompting = false
@@ -56,7 +56,7 @@ export function setupMedia(session: Session, file: string, settings:Preferences)
       const result = await chooseSource(viewer, request.audioRequested)
       if (active === viewer && request.frame === viewer.webContents.mainFrame) selection = result
     } catch {
-      if (active === viewer) dialog.showErrorBox('sofaTV', 'Не удалось получить список окон и экранов.')
+      if (active === viewer) dialog.showErrorBox('SofaTV', 'Не удалось получить список окон и экранов.')
     } finally {
       prompting = false
       respond(selection)

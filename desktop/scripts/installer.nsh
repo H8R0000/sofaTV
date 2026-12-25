@@ -1,6 +1,7 @@
 !macro customUnInstall
   ${IfNot} ${isUpdated}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "sofaTV Desktop"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "SofaTV"
   ${EndIf}
 !macroend
 
@@ -20,7 +21,7 @@
     System::Call 'kernel32::GetCurrentProcessId() i.r0'
     ${StdUtils.ExecShellWaitEx} $R2 $wizardHandle "$PLUGINSDIR\Wizard.exe" "open" '$0 "${VERSION}" "$R1" "$INSTDIR" ${APP_64_UNPACKED_SIZE}'
     ${If} $R2 != "ok"
-      MessageBox MB_ICONSTOP "Не удалось открыть мастер установки sofaTV."
+      MessageBox MB_ICONSTOP "Не удалось открыть мастер установки SofaTV."
       SetErrorLevel 2
       Quit
     ${EndIf}

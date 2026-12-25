@@ -10,16 +10,16 @@ class WizardTests {
     [STAThread]
     static void Main() {
         var root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())).FullName;
-        var setup = new Wizard(root, "0.9.2", "", @"C:\Programs\sofaTV", 1024);
+        var setup = new Wizard(root, "0.9.2", "", @"C:\Programs\SofaTV", 1024);
         Check(setup.Action == "Установить", "Первый запуск");
         setup.Window.Close();
         Check(!File.Exists(Path.Combine(root, "confirmed")), "Отмена не запускает установку");
 
-        var same = new Wizard(root, "0.9.2", "0.9.2", @"C:\Programs\sofaTV", 1024);
+        var same = new Wizard(root, "0.9.2", "0.9.2", @"C:\Programs\SofaTV", 1024);
         Check(same.Action == "Переустановить", "Повторная установка");
         same.Window.Close();
 
-        var update = new Wizard(root, "0.9.2", "0.9.1", @"C:\Programs\sofaTV", 1024);
+        var update = new Wizard(root, "0.9.2", "0.9.1", @"C:\Programs\SofaTV", 1024);
         Check(update.Action == "Обновить", "Доступно обновление");
         update.Confirm(true);
         Check(!update.Busy && !File.Exists(Path.Combine(root, "confirmed")), "Открытое приложение блокирует замену");
@@ -35,7 +35,7 @@ class WizardTests {
         Check(update.Busy, "После копирования ждём регистрации приложения");
         File.WriteAllText(Path.Combine(root, "finished"), "");
         update.Refresh();
-        Check(!update.Busy && update.Action == "Запустить sofaTV", "Финальный экран");
+        Check(!update.Busy && update.Action == "Запустить SofaTV", "Финальный экран");
         update.Window.Close();
         File.Delete(Path.Combine(stage, "sample"));
         Directory.Delete(stage);
