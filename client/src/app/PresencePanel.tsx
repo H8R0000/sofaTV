@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { PanelRightClose, PanelRightOpen } from 'lucide-react'
 import type { Snapshot } from '../../../shared/playback.ts'
-import { couchScene, presenceLabel, sidebarWidth } from '../room/room.ts'
+import { couchScene, presenceLabel } from '../room/room.ts'
+import { Splitter } from '../room/Splitter'
 import { animateLake } from './lake.ts'
 import { Avatar } from './Appearance'
 
@@ -40,26 +41,34 @@ function Lake({room}:{room:Snapshot}) {
 export function PresencePanel({room,library}:{room:Snapshot,library:boolean}) {
   const panel=useRef<HTMLElement>(null)
   useLayoutEffect(()=>{
-    const layout=panel.current!.parentElement!
-    const nav=layout.querySelector<HTMLElement>('.navigation')!
-    const update=()=>{
-      const width=sidebarWidth(layout.clientWidth-nav.offsetWidth,Number(localStorage.getItem('sofaTV.sidebar')))
-      layout.style.setProperty('--presence-width',width+1+'px')
+    const list=panel.current!
+    const root=document.documentElement
+    const timers=new Map<HTMLElement,number>()
+    function show(event:Event) {
+      const el=event.target===document ? root : list
+      el.classList.add('scrolling')
+      clearTimeout(timers.get(el))
+      timers.set(el,window.setTimeout(()=>el.classList.remove('scrolling'),800))
     }
-    update()
-    const observer=new ResizeObserver(update)
-    observer.observe(layout)
-    observer.observe(nav)
-    return ()=>observer.disconnect()
+    document.addEventListener('scroll',show)
+    list.addEventListener('scroll',show)
+    return ()=>{
+      document.removeEventListener('scroll',show)
+      list.removeEventListener('scroll',show)
+      timers.forEach((timer,el)=>{clearTimeout(timer);el.classList.remove('scrolling')})
+    }
   },[])
   const [compact,setCompact]=useState(()=>localStorage.getItem('compactPresence')==='1')
   const toggle=compact?'Развернуть список участников':'Свернуть список участников'
-  return <aside ref={panel} aria-label="Участники" className={'presence presencePanel'+(compact?' folded':'')}>
-    {library && !compact && <Lake room={room}/>}
-    <button aria-expanded={!compact} title={toggle} aria-label={toggle} onClick={()=>{
-      localStorage.setItem('compactPresence',compact?'0':'1')
-      setCompact(!compact)
-    }}>{compact?<PanelRightOpen size={18}/>:<PanelRightClose size={18}/>}</button>
-    <People room={room} compact={compact}/>
-  </aside>
+  return <>
+    {!compact && <Splitter pane="sidebar"/>}
+    <aside ref={panel} aria-label="Участники" className={'presence presencePanel'+(compact?' folded':'')}>
+      {library && !compact && <Lake room={room}/>}
+      <button aria-expanded={!compact} title={toggle} aria-label={toggle} onClick={()=>{
+        localStorage.setItem('compactPresence',compact?'0':'1')
+        setCompact(!compact)
+      }}>{compact?<PanelRightOpen size={18}/>:<PanelRightClose size={18}/>}</button>
+      <People room={room} compact={compact}/>
+    </aside>
+  </>
 }

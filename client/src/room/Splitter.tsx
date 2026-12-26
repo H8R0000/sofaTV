@@ -8,32 +8,49 @@ function current(handle:HTMLElement) {
   return Number(handle.getAttribute('aria-valuenow'))
 }
 
+function storageKey(handle:HTMLElement,pane:Pane) {
+  return 'sofaTV.'+(handle.classList.contains('navResize')?'navigation':pane)
+}
+
 function resize(handle:HTMLElement,pane:Pane,value?:number) {
   const parent=handle.parentElement!
   const vertical=pane==='sidebar'
-  const total=vertical ? parent.clientWidth : parent.clientHeight
+  const nav=parent.querySelector<HTMLElement>(':scope > .navigation')
+  const desired=value ?? Number(localStorage.getItem(storageKey(handle,pane)))
+  if (nav && handle.classList.contains('navResize')) {
+    const min=220
+    const max=Math.min(420,Math.floor(parent.clientWidth*.35))
+    if (value===undefined && !desired) parent.style.removeProperty('--navigation')
+    else parent.style.setProperty('--navigation',Math.max(min,Math.min(max,Math.round(desired)))+'px')
+    handle.setAttribute('aria-valuemin',String(min))
+    handle.setAttribute('aria-valuemax',String(max))
+    handle.setAttribute('aria-valuenow',String(nav.offsetWidth))
+    return
+  }
+  const total=vertical ? parent.clientWidth-(nav?.offsetWidth ?? 0) : parent.clientHeight
   if (!total) return
-  const desired=value ?? Number(localStorage.getItem('sofaTV.'+pane))
-  const size=vertical ? sidebarWidth(total,desired) : paneSize(pane,desired || Math.min(220,total*0.31),total)
+  const size=value!==undefined ? paneSize(pane,value,total,!!nav) :
+    vertical ? sidebarWidth(total,desired,!!nav) : paneSize(pane,desired || Math.min(220,total*0.31),total)
   parent.style.setProperty('--'+pane,size+'px')
-  handle.setAttribute('aria-valuemin',String(paneSize(pane,0,total)))
-  handle.setAttribute('aria-valuemax',String(paneSize(pane,total,total)))
+  handle.setAttribute('aria-valuemin',String(paneSize(pane,0,total,!!nav)))
+  handle.setAttribute('aria-valuemax',String(paneSize(pane,total,total,!!nav)))
   handle.setAttribute('aria-valuenow',String(size))
 }
 
 function handles(el:HTMLElement) {
-  const layout=el.closest('.roomLayout')!
+  const layout=el.closest('.roomLayout')
+  if (!layout) return {sidebar:el,chat:null}
   return {
     sidebar:layout.querySelector<HTMLElement>('.splitter.sidebar')!,
     chat:layout.querySelector<HTMLElement>('.splitter.chat')!
   }
 }
 
-export function Splitter({pane}:{pane:Pane}) {
+export function Splitter({pane,navigation=false}:{pane:Pane,navigation?:boolean}) {
   const ref=useRef<HTMLDivElement>(null)
   const vertical=pane==='sidebar'
   const drag=useRef<{
-    target:Target, x:number, y:number, start:Record<Pane,number>, bars:Record<Pane,HTMLElement>
+    target:Target, x:number, y:number, start:Record<Pane,number>, bars:ReturnType<typeof handles>
   } | null>(null)
 
   useLayoutEffect(()=>{
@@ -43,45 +60,47 @@ export function Splitter({pane}:{pane:Pane}) {
       if (!el.classList.contains('dragging')) resize(el,pane)
     })
     observer.observe(el.parentElement!)
+    const nav=el.parentElement!.querySelector(':scope > .navigation')
+    if (nav && !navigation) observer.observe(nav)
     return ()=>observer.disconnect()
-  },[pane])
+  },[pane,navigation])
 
-  return <div ref={ref} className={'splitter '+pane} role="separator" tabIndex={0}
-    aria-label={vertical?'Ширина боковой панели':'Высота чата'}
+  return <div ref={ref} className={'splitter '+(navigation?'navResize':pane)} role="separator" tabIndex={0}
+    aria-label={navigation?'Ширина меню':vertical?'Ширина боковой панели':'Высота чата'}
     aria-orientation={vertical?'vertical':'horizontal'}
     onPointerDown={event=>{
       if(event.button!==0 || !event.isPrimary) return
       const el=event.currentTarget
       const target=event.target===el ? pane : 'corner'
       const bars=handles(el)
-      const start={sidebar:current(bars.sidebar),chat:current(bars.chat)}
+      const start={sidebar:current(bars.sidebar),chat:bars.chat ? current(bars.chat) : 0}
       drag.current={target,bars,start,x:event.clientX,y:event.clientY}
-      for(const p of panes) if(target==='corner'||p===target) bars[p].classList.add('dragging')
+      for(const p of panes) if(target==='corner'||p===target) bars[p]?.classList.add('dragging')
       el.classList.toggle('diagonal',target==='corner')
       el.setPointerCapture(event.pointerId)
     }}
     onPointerMove={event=>{
       if (!drag.current || !event.currentTarget.hasPointerCapture(event.pointerId)) return
       const {start,target,bars,x,y}=drag.current
-      const sizes=dragPanes(start,target,event.clientX-x,event.clientY-y)
-      for(const p of panes) if(sizes[p]!==undefined) resize(bars[p],p,sizes[p])
+      const sizes=dragPanes(start,target,navigation?x-event.clientX:event.clientX-x,event.clientY-y)
+      for(const p of panes) if(bars[p] && sizes[p]!==undefined) resize(bars[p],p,sizes[p])
     }}
     onLostPointerCapture={()=>{
       if (!drag.current) return
       const {bars,target}=drag.current
       for(const p of panes) {
-        if(target!=='corner' && p!==target) continue
+        if(!bars[p] || (target!=='corner' && p!==target)) continue
         bars[p].classList.remove('dragging','diagonal')
-        localStorage.setItem('sofaTV.'+p,String(current(bars[p])))
+        localStorage.setItem(storageKey(bars[p],p),String(current(bars[p])))
       }
       drag.current=null
     }}
     onDoubleClick={event=>{
       const bars=handles(event.currentTarget)
       for(const p of panes) {
-        if(p!==pane && !vertical && event.clientX>bars.chat.getBoundingClientRect().left+4) continue
-        if(p!==pane && vertical) continue
-        localStorage.removeItem('sofaTV.'+p)
+        if(!bars[p]) continue
+        if(p!==pane && (vertical || event.clientX>event.currentTarget.getBoundingClientRect().left+4)) continue
+        localStorage.removeItem(storageKey(bars[p],p))
         resize(bars[p],p)
       }
     }}
@@ -92,8 +111,8 @@ export function Splitter({pane}:{pane:Pane}) {
       if (!delta) return
       event.preventDefault()
       const el=event.currentTarget
-      resize(el,pane,current(el)+delta)
-      localStorage.setItem('sofaTV.'+pane,String(current(el)))
+      resize(el,pane,current(el)+(navigation?-delta:delta))
+      localStorage.setItem(storageKey(el,pane),String(current(el)))
     }}>
     {!vertical && <span className="corner" aria-hidden="true"/>}
   </div>

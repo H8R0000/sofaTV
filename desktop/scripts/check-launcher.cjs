@@ -1,5 +1,5 @@
 // Запуск после сборки Desktop через electron scripts/check-launcher.cjs.
-const { app, BrowserWindow, Menu, protocol } = require('electron')
+const { app, BrowserWindow, protocol } = require('electron')
 const assert = require('node:assert/strict')
 const { mkdtempSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
@@ -31,13 +31,6 @@ app.whenReady().then(async () => {
       headers: { 'Content-Type': 'text/html' }
     })
   })
-  let serverMenu
-  const build = Menu.buildFromTemplate
-  Menu.buildFromTemplate = function (template) {
-    const menu = build.call(this, template)
-    if (template[0]?.label === 'Сервер') serverMenu = menu.items[0].submenu
-    return menu
-  }
   await import('../dist/main/index.js')
   const splash = await visibleWindow('file:')
   await delay(250)
@@ -54,7 +47,8 @@ app.whenReady().then(async () => {
     app.emit('second-instance')
     assert.ok(viewer.isVisible(), 'Повторный запуск возвращает кинозал')
     if (!next) break
-    serverMenu.items[0].click()
+    assert.equal(viewer.isMenuBarVisible(),false,'Верхнее меню убрано')
+    viewer.webContents.sendInputEvent({type:'keyDown',keyCode:'S',modifiers:['control','shift']})
     const launcher = await visibleWindow('file:')
     const pid = launcher.webContents.getOSProcessId()
     assert.ok(viewer.isDestroyed())

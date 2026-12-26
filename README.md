@@ -19,7 +19,7 @@ A self-hosted video room with synchronized playback, text chat, and video calls 
 Requires Git and Node.js 24+. MKV processing requires FFmpeg and ffprobe and removes the server-side MKV after verification. On Windows PowerShell, use `npm.cmd` in place of `npm`.
 
 ```sh
-git clone --branch v0.11.3 https://github.com/H8R0000/sofaTV.git
+git clone --branch v0.13.0 https://github.com/H8R0000/sofaTV.git
 cd sofaTV
 npm ci
 npm run build
@@ -28,13 +28,13 @@ npm start
 
 Open [SofaTV](http://127.0.0.1:3210/) on the server. Keep the `media/` directory when updating. It stores videos, watch history, rooms, and Tailscale profiles.
 
-В [списке участников](docs/PRODUCT.md#профили-и-присутствие) видно, кто в сети и что смотрит. Через Tailscale имя и аватар сохраняются на сервере.
+В [списке участников](docs/product/interface.md#профили-и-присутствие) видно, кто в сети и что смотрит. Через Tailscale имя и аватар сохраняются на сервере.
 
 ## SofaTV Desktop для Windows
 
-Для Windows x64 скачайте и запустите [sofaTV-Setup.exe](https://github.com/H8R0000/sofaTV/releases/download/v0.11.3/sofaTV-Setup.exe). Установка для текущего пользователя создаёт ярлыки на рабочем столе и в меню «Пуск». Node.js на компьютере зрителя не требуется. Для доступа через Tailscale подключите его отдельно. При первом запуске введите HTTPS-адрес сервера. Сменить сервер можно через меню «Сервер» или Ctrl+Shift+S.
+Для Windows x64 скачайте и запустите [sofaTV-Setup.exe](https://github.com/H8R0000/sofaTV/releases/download/v0.13.0/sofaTV-Setup.exe). Установка для текущего пользователя создаёт ярлыки на рабочем столе и в меню «Пуск». Node.js на компьютере зрителя не требуется. Для доступа через Tailscale подключите его отдельно. При первом запуске введите HTTPS-адрес сервера. Для смены сервера нажмите Ctrl+Shift+S. С версии 0.13.0 «Сменить сервер» и «Обновления» доступны через [шестерёнку у профиля](docs/product/desktop.md#автозапуск-и-трей) на вкладке «Приложение». В версии 0.11.3 они находятся в верхнем меню.
 
-Чтобы изменить [автозапуск и скрытие в трей](docs/PRODUCT.md#автозапуск-и-трей), откройте настройки шестерёнкой рядом с профилем или через меню значка SofaTV в трее. В версии 0.11.0 настройки доступны в верхнем меню. Для завершения работы выберите «Выйти» в меню трея.
+Чтобы изменить [автозапуск и скрытие в трей](docs/product/desktop.md#автозапуск-и-трей), откройте настройки шестерёнкой рядом с профилем или через меню значка SofaTV в трее. В версии 0.11.0 настройки доступны в верхнем меню. Для завершения работы выберите «Выйти» в меню трея.
 
 Если SofaTV уже установлена, закройте её и проверьте версии и папку. Выберите «Обновить» или «Переустановить», если версии совпадают. Мастер удалит прежнюю версию и сохранит профиль. Отменить установку можно до подтверждения.
 
@@ -53,7 +53,7 @@ npm.cmd run desktop
 
 Установщики собираются на Windows x64 с системным .NET Framework 4.x (WPF и `Framework64\v4.0.30319\csc.exe`). Обе команды сборки установщика запускают тесты мастера. Для самой установки интернет не требуется.
 
-Чтобы заранее заполнить поле первого запуска, запишите HTTPS-адрес одной строкой в `.local-bin/desktop-server.txt` в корне проекта. Файл остаётся вне Git. Сохранённый выбор имеет приоритет. [Проверка подключения, звонка и показа экрана](docs/PRODUCT.md#sofatv-desktop-для-windows).
+Чтобы заранее заполнить поле первого запуска, запишите HTTPS-адрес одной строкой в `.local-bin/desktop-server.txt` в корне проекта. Файл остаётся вне Git. Сохранённый выбор имеет приоритет. [Проверка подключения, звонка и показа экрана](docs/product/desktop.md#sofatv-desktop-для-windows).
 
 | Команда из корня | Установщик Windows x64 |
 |---|---|
@@ -64,11 +64,11 @@ npm.cmd run desktop
 
 ### Обновления Desktop
 
-В версии 0.11.1 откройте «Обновления», нажмите «Обновить» и пройдите мастер. С версии 0.11.2 приложение [скачивает обновления в фоне](docs/PRODUCT.md#обновления-desktop). Нажмите на уведомление Windows или откройте «Обновления» в меню приложения или трея. Выберите «Обновить и перезапустить» либо «Позже». При запуске из исходников установка отключена.
+В версии 0.11.1 откройте «Обновления», нажмите «Обновить» и пройдите мастер. С версии 0.11.2 приложение [скачивает обновления в фоне](docs/product/desktop.md#обновления-desktop). Нажмите на уведомление Windows или откройте «Обновления» через настройки Desktop или меню трея. Выберите «Обновить и перезапустить» либо «Позже». При запуске из исходников установка отключена.
 
 ## Выпуск и установка обновлений
 
-Откройте [Actions → SofaTV](https://github.com/H8R0000/sofaTV/actions/workflows/sofatv.yml), выберите Run workflow из main, введите новую версию без `v` и краткое описание на английском. [Первичная настройка Linux, диагностика и откат](docs/GUIDE.md#автообновление-linux). [Проверка обновлений Desktop](docs/PRODUCT.md#обновления-desktop).
+Откройте [Actions → SofaTV](https://github.com/H8R0000/sofaTV/actions/workflows/sofatv.yml), выберите Run workflow из main, введите новую версию без `v` и краткое описание на английском. [Первичная настройка Linux, диагностика и откат](docs/GUIDE.md#автообновление-linux). [Проверка обновлений Desktop](docs/product/desktop.md#обновления-desktop).
 
 ## Network access
 
@@ -83,4 +83,4 @@ Anyone with access can upload, download, and permanently delete videos. Keep the
 
 Run `npm run dev` or press F5 in VS Code. Open [127.0.0.1:5173](http://127.0.0.1:5173/). Run `npm test` for tests and `npm run build` for type checking and the production build.
 
-[Setup guide (RU)](docs/GUIDE.md) · [Architecture (RU)](docs/ARCHITECTURE.md) · [Releases](https://github.com/H8R0000/sofaTV/releases) · [MIT](LICENSE)
+[Setup guide (RU)](docs/GUIDE.md) · [Architecture (RU)](docs/ARCHITECTURE.md) · [История изменений](CHANGELOG.md) · [Releases](https://github.com/H8R0000/sofaTV/releases) · [MIT](LICENSE)

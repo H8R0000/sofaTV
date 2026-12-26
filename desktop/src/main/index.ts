@@ -33,7 +33,11 @@ async function start() {
   if (installed && settings.get().login && !app.getLoginItemSettings().launchItems.some(item=>item.name===loginName)) {
     register(true)
   }
-  const media = setupMedia(session.defaultSession, join(app.getPath('userData'), 'permissions.json'),settings)
+  const media = setupMedia(session.defaultSession, join(app.getPath('userData'), 'permissions.json'),settings,{
+    changeServer:local ? undefined : changeServer,
+    updates:()=>void openUpdates(),
+    version:()=>available
+  })
   let quitting=false
   let hidden=installed && process.argv.includes('--tray')
   let tray:Tray|undefined
@@ -85,7 +89,6 @@ async function start() {
   const openUpdates = setupUpdates(version => {
     if (version === available) return
     available = version
-    if (currentViewer) setMenu(currentViewer)
     launcher?.webContents.send('version', version)
   })
 
@@ -99,7 +102,6 @@ async function start() {
     function leaveMini() {
       if (!previous || viewer.isDestroyed()) return
       viewer.setAlwaysOnTop(false)
-      viewer.setMenuBarVisibility(true)
       viewer.setBounds(previous.bounds)
       if (previous.maximized) viewer.maximize()
       previous=undefined
@@ -108,6 +110,13 @@ async function start() {
       if (details.isMainFrame && !details.isSameDocument) leaveMini()
     })
     contents.on('render-process-gone',leaveMini)
+    contents.on('before-input-event',(event,input)=>{
+      if (!local && input.type==='keyDown' && input.code==='KeyS' && input.control && input.shift &&
+          !input.alt && !input.meta && !input.isAutoRepeat && viewer===currentViewer) {
+        event.preventDefault()
+        changeServer(viewer)
+      }
+    })
     function fromViewer(event: Electron.IpcMainEvent) {
       return viewer===currentViewer && event.senderFrame===contents.mainFrame &&
         URL.parse(contents.getURL())?.origin===origin
@@ -122,7 +131,6 @@ async function start() {
       const area=screen.getDisplayMatching(viewer.getBounds()).workArea
       previous={bounds:viewer.getNormalBounds(),maximized:viewer.isMaximized()}
       if (previous.maximized) viewer.unmaximize()
-      viewer.setMenuBarVisibility(false)
       viewer.setBounds({width:448,height:284,x:area.x+area.width-468,y:area.y+area.height-304})
       viewer.setAlwaysOnTop(true)
     })
@@ -138,20 +146,10 @@ async function start() {
     return viewer
   }
 
-  function setMenu(viewer: BrowserWindow) {
-    viewer.setMenu(Menu.buildFromTemplate([{
-      label: 'Сервер',
-      submenu: [{
-        label: 'Сменить сервер', accelerator: 'Ctrl+Shift+S',
-        click() {
-          void openLauncher(new URL(viewer.webContents.getURL()).origin)
-          viewer.destroy()
-        }
-      }]
-    }, {
-      label: available ? 'Обновление ' + available : 'Обновления',
-      submenu: [{ label: 'Обновления SofaTV', click: openUpdates }]
-    }]))
+  function changeServer(viewer: BrowserWindow) {
+    if (viewer!==currentViewer || launcher) return
+    void openLauncher(new URL(viewer.webContents.getURL()).origin)
+    viewer.destroy()
   }
 
   function openLauncher(currentOrigin?: string) {
@@ -223,7 +221,6 @@ async function start() {
     media.activate(viewer, address(value)!)
     currentViewer = viewer
     handleClose(viewer)
-    setMenu(viewer)
     viewer.on('closed', () => {
       currentViewer = undefined
       if (!launcher && !quitting) app.quit()

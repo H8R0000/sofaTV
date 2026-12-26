@@ -1,6 +1,6 @@
 import { ipcRenderer } from 'electron'
 
-ipcRenderer.once('devices', (_, origin: string, approved: string[], requested: string[], settings:{login:boolean,tray:boolean}, application:boolean) => {
+ipcRenderer.once('devices', (_, origin: string, approved: string[], requested: string[], settings:{login:boolean,tray:boolean}, application:boolean, canChangeServer:boolean, version?:string) => {
   const login=document.querySelector<HTMLInputElement>('#login')!
   const tray=document.querySelector<HTMLInputElement>('#tray')!
   const audio = document.querySelector<HTMLInputElement>('#audio')!
@@ -23,6 +23,12 @@ ipcRenderer.once('devices', (_, origin: string, approved: string[], requested: s
     const appTab=document.querySelector<HTMLButtonElement>('#appTab')!
     const devicesTab=document.querySelector<HTMLButtonElement>('#devicesTab')!
     devicesTab.hidden=!origin
+    const change=document.querySelector<HTMLButtonElement>('#changeServer')!
+    change.hidden=!origin || !canChangeServer
+    change.onclick=()=>ipcRenderer.send('change-server')
+    const updates=document.querySelector<HTMLButtonElement>('#updates')!
+    if (version) updates.querySelector('span')!.textContent='Обновить до '+version
+    updates.onclick=()=>ipcRenderer.send('updates')
     login.checked=settings.login
     tray.checked=settings.tray
     appTab.onclick=()=>{application=true;update()}
@@ -37,12 +43,9 @@ ipcRenderer.once('devices', (_, origin: string, approved: string[], requested: s
       document.getElementById('devices')!.hidden=application
       document.getElementById('server')!.hidden=application
       const revoked = [audio, video].some(input => approved.includes(input.id) && !input.checked)
-      hint.textContent = revoked
-        ? 'При сохранении страница перезагрузится и текущий звонок завершится.'
-        : application ? (tray.checked?'В трее звонок, камера и показ экрана продолжают работать.':'')
-        : 'Если доступ выключен, SofaTV спросит снова.'
+      hint.textContent = revoked ? 'Страница перезагрузится, звонок завершится.' : ''
     }
-    tray.onchange = audio.onchange = video.onchange = update
+    audio.onchange = video.onchange = update
     update()
   }
   confirm.onclick = () => ipcRenderer.send('confirm', audio.checked, video.checked,login.checked,tray.checked)

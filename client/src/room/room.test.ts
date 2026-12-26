@@ -17,6 +17,9 @@ test('catalog and room share the responsive sidebar width and the saved override
   assert.equal(sidebarWidth(1400,0),322)
   assert.equal(sidebarWidth(1400,420),420)
   assert.equal(sidebarWidth(940,420),380)
+  assert.equal(sidebarWidth(1000,210,true),210)
+  assert.equal(sidebarWidth(740,420,true),300)
+  assert.equal(sidebarWidth(1000,0,true),260)
 })
 
 test('empty room uses the main library and remote playback leaves other tabs intact',()=>{

@@ -3,7 +3,13 @@ import { BrowserWindow, desktopCapturer, dialog, type Session, type Streams } fr
 import { join } from 'node:path'
 import { grants, saveGrants, streams, trusted, type Device } from './media.ts'
 
-export function setupMedia(session: Session, file: string, settings:Preferences) {
+type SettingsActions = {
+  changeServer?: (viewer:BrowserWindow)=>void
+  updates: ()=>void
+  version: ()=>string|undefined
+}
+
+export function setupMedia(session: Session, file: string, settings:Preferences, actions:SettingsActions) {
   let active: BrowserWindow | undefined
   let origin = ''
   let prompting = false
@@ -13,7 +19,7 @@ export function setupMedia(session: Session, file: string, settings:Preferences)
     if ((!application && viewer !== active) || prompting) return false
     prompting = true
     try {
-      const next = await deviceDialog(viewer, viewer===active?origin:'', approved, requested,settings,application)
+      const next = await deviceDialog(viewer, viewer===active?origin:'', approved, requested,settings,application,actions)
       if (!next || viewer !== active) return false
       const revoked = approved.some(device => !next.includes(device))
       saveGrants(file, origin, next)
@@ -77,10 +83,10 @@ export function setupMedia(session: Session, file: string, settings:Preferences)
   }
 }
 
-async function deviceDialog(parent: BrowserWindow, origin: string, approved: Device[], requested: Device[],settings:Preferences,application:boolean) {
+async function deviceDialog(parent: BrowserWindow, origin: string, approved: Device[], requested: Device[],settings:Preferences,application:boolean,actions:SettingsActions) {
   const window = new BrowserWindow({
-    parent, modal: true, show: false, frame: false, resizable: false, transparent: true,
-    width: 456, height: requested.length ? 300 : 436,
+    parent, modal: requested.length>0, show: false, frame: false, resizable: false, transparent: true,
+    width: 456, height: requested.length ? 300 : 406,
     webPreferences: {
       sandbox: true, contextIsolation: true, nodeIntegration: false,
       preload: join(import.meta.dirname, '../windows/devices/preload.cjs')
@@ -91,6 +97,17 @@ async function deviceDialog(parent: BrowserWindow, origin: string, approved: Dev
   contents.on('will-navigate', event => event.preventDefault())
   const result = new Promise<Device[] | null>((resolve,reject) => {
     window.once('closed', () => resolve(null))
+    if (!requested.length) {
+      window.once('blur',()=>{if (!window.isDestroyed()) window.close()})
+      contents.ipc.once('updates',()=>{
+        window.destroy()
+        actions.updates()
+      })
+      if (origin && actions.changeServer) contents.ipc.once('change-server',()=>{
+        window.destroy()
+        actions.changeServer?.(parent)
+      })
+    }
     contents.ipc.once('confirm', (_, audio: boolean, video: boolean,login:boolean,tray:boolean) => {
       if (!requested.length && typeof login==='boolean' && typeof tray==='boolean') {
         try {
@@ -112,7 +129,7 @@ async function deviceDialog(parent: BrowserWindow, origin: string, approved: Dev
   })
   try {
     await window.loadFile(join(import.meta.dirname, '../windows/devices/index.html'))
-    contents.send('devices', origin, approved, requested,settings.get(),application)
+    contents.send('devices', origin, approved, requested,settings.get(),application,!!actions.changeServer,actions.version())
     window.show()
     return result
   } catch (error) {

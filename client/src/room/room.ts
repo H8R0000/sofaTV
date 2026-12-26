@@ -56,13 +56,14 @@ export function dragPanes(start:Record<Pane,number>,target:Pane|'corner',dx:numb
   }
 }
 
-export function sidebarWidth(total:number,saved:number) {
-  return paneSize('sidebar',saved || Math.min(350,total*0.23),total)
+export function sidebarWidth(total:number,saved:number,presence=false) {
+  const desired=saved || Math.max(260,Math.min(350,total*0.23))
+  return paneSize('sidebar',desired,total,presence)
 }
 
-export function paneSize(pane:Pane,size:number,available:number) {
-  const min=pane==='sidebar'?260:150
-  const max=pane==='sidebar'?Math.min(560,available-560):available-260
+export function paneSize(pane:Pane,size:number,available:number,presence=false) {
+  const min=pane==='chat'?150:presence?200:260
+  const max=pane==='chat'?available-260:Math.min(560,Math.max(presence?300:260,available-560))
   return Math.max(min,Math.min(max,Math.round(size)))
 }
 

@@ -5,6 +5,7 @@ import { Voice, type Signal } from '../room/Voice'
 import { callingElsewhere, canJoinCall } from '../room/room.ts'
 import { Avatar } from './Appearance'
 import { Puppy } from '../puppy/Puppy'
+import { Splitter } from '../room/Splitter'
 
 const emptyCalls=[
   ['😔','Тут пусто…'],
@@ -92,5 +93,6 @@ export function Navigation({tab,room,people,stage,send,signal}:Props) {
         </button>
       </div>
     </aside>
+    {!small && !collapsed && <Splitter pane="sidebar" navigation/>}
   </>
 }
