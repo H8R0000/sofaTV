@@ -1,5 +1,9 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 
+export function developmentOrigin(packaged: boolean, args: string[]) {
+  return !packaged && args.includes('--local-dev') ? 'http://127.0.0.1:5173' : null
+}
+
 export function address(value: string): string | null {
   const raw = value.trim()
   if (!/^https:\/\/[^/?#@\\\s]+\/?$/i.test(raw)) return null

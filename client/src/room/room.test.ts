@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { roomLabel, callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall, presenceLabel, roomPeople, catalogTab, sidebarWidth } from './room.ts'
+import { callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall, presenceLabel, roomPeople, catalogTab, sidebarWidth } from './room.ts'
 
 test('catalog and room share the responsive sidebar width and the saved override',()=>{
   assert.equal(sidebarWidth(1400,0),322)
@@ -73,13 +73,6 @@ test('splitters keep the movie, participants and chat usable',()=>{
   assert.equal(paneSize('chat',0,640),150)
   assert.equal(paneSize('chat',500,640),380)
   assert.equal(paneSize('sidebar',329,1200),329)
-})
-
-test('local and shared rooms are distinguishable before opening the panel',()=>{
-  assert.equal(roomLabel('127.0.0.1'),'Локально')
-  assert.equal(roomLabel('localhost'),'Локально')
-  assert.equal(roomLabel('home.example.ts.net'),'Tailscale')
-  assert.equal(roomLabel('192.168.1.10'),'По сети')
 })
 
 test('voice distinguishes empty room, outgoing and incoming calls',()=>{

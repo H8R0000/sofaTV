@@ -16,9 +16,14 @@ if (process.isMainFrame) {
   }
   window.addEventListener('DOMContentLoaded',()=>{
     document.documentElement.dataset.sofaViewer=''
+    document.documentElement.dataset.sofaSettings=''
   })
   window.addEventListener('click',async event=>{
     if (!event.isTrusted || !(event.target instanceof Element)) return
+    if (event.target.closest('.navigation button[data-settings]')) {
+      ipcRenderer.send('open-settings')
+      return
+    }
     const button=event.target.closest<HTMLButtonElement>('.roomLayout .screen button[data-mini]')
     if (!button) return
     if (active) return restore()

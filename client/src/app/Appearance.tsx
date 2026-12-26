@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Check, Server } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { avatars, isAvatar } from '../../../shared/avatars.ts'
 import { themes, themeFor } from './theme.ts'
 
@@ -65,6 +65,5 @@ export function Appearance({send,currentName,currentAvatar,remote}:{
         <span className="themeName">{title}{theme===key && <Check size={15}/>}</span>
       </button>)}
     </div>
-    <small className="profileServer"><Server size={15}/>{location.host}</small>
   </section>
 }

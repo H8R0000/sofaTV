@@ -1,10 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download, Library, MonitorUp, PanelLeftClose, PanelLeftOpen, Pencil, Volume2 } from 'lucide-react'
+import { Download, Library, MonitorUp, PanelLeftClose, PanelLeftOpen, Settings, Volume2 } from 'lucide-react'
 import type { Snapshot } from '../../../shared/playback.ts'
 import { Voice, type Signal } from '../room/Voice'
-import { roomLabel, callingElsewhere, canJoinCall } from '../room/room.ts'
+import { callingElsewhere, canJoinCall } from '../room/room.ts'
 import { Avatar } from './Appearance'
 import { Puppy } from '../puppy/Puppy'
+
+const emptyCalls=[
+  ['😔','Тут пусто…'],
+  ['🥺','Тебя тут не хватает'],
+  ['😿','Диван скучает'],
+  ['😢','Попкорну одиноко']
+]
+const previous=localStorage.getItem('lastEmptyCall')
+const choices=emptyCalls.filter(([,text])=>text!==previous)
+const [emoji,emptyCall]=choices[Math.floor(Math.random()*choices.length)]
+localStorage.setItem('lastEmptyCall',emptyCall)
 
 const links=[
   {id:'library',title:'Медиатека',icon:Library,path:''},
@@ -30,7 +41,8 @@ export function Navigation({tab,room,people,stage,send,signal}:Props) {
     return ()=>media.removeEventListener('change',update)
   },[])
   const collapsed=small?!mobileOpen:compact
-  const name=room.names[room.members.indexOf(room.self)] || 'Профиль'
+  const me=room.members.indexOf(room.self)
+  const name=room.names[me] || 'Профиль'
   const toggle=collapsed?'Развернуть меню':'Свернуть меню'
   function resize() {
     if (small) setMobileOpen(!mobileOpen)
@@ -59,14 +71,26 @@ export function Navigation({tab,room,people,stage,send,signal}:Props) {
             {id==='room' && room.voice.length>0 && <small title="В звонке">{room.voice.length}</small>}
           </a>
         )}</nav>
-        <div className="navVoice" ref={setRoster}/>
+        <div className="navVoice" ref={setRoster}>
+          {room.voice.length===0 && <small className="emptyCall" title={collapsed?emptyCall:undefined}>
+            <span aria-hidden="true">{emoji}</span>
+            <span>{emptyCall}</span>
+          </small>}
+        </div>
         <Puppy room={tab==='room'} playing={tab==='room' && (!!room.presenter || (!!room.current && room.state.playing))}/>
       </div>
       <Voice room={room} signal={signal} send={send} roster={roster} people={people} stage={stage} joinButton={joinButton}/>
-      <a className="profile" href="#/settings" aria-label="Настройки профиля" title="Настройки профиля">
-        <Avatar id={room.avatars?.[room.members.indexOf(room.self)]} name={name}/>
-        <span className="title">{name}<small>{roomLabel(location.hostname)}</small></span><Pencil size={15}/>
-      </a>
+      <div className="profileBar">
+        <a className="profile" href="#/settings" aria-label={'Профиль · '+name} title={name}
+          aria-current={tab==='settings'?'page':undefined}>
+          <Avatar id={room.avatars?.[me]} name={name}/>
+          <span className="title">{name}</span>
+          <Settings size={19} aria-hidden="true"/>
+        </a>
+        <button data-settings className="gear" aria-label="Настройки приложения" title="Настройки приложения">
+          <Settings size={19}/>
+        </button>
+      </div>
     </aside>
   </>
 }

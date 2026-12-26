@@ -3,7 +3,16 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { address, connect, savedAddress, startup } from './server.ts'
+import { address, connect, savedAddress, startup, developmentOrigin } from './server.ts'
+
+test('локальный Vite открывается только при явном запуске из исходников', () => {
+  const flag = ['--local-dev']
+  assert.equal(developmentOrigin(false, flag), 'http://127.0.0.1:5173')
+  assert.equal(developmentOrigin(true, flag), null)
+  assert.equal(developmentOrigin(false, []), null)
+  assert.equal(developmentOrigin(false, ['--local-dev=http://other.example']), null)
+  assert.equal(address('http://127.0.0.1:5173'), null)
+})
 
 test('локальный адрес только заполняет поле, сохранённый открывается автоматически', t => {
   const dir = mkdtempSync(join(tmpdir(), 'sofatv-'))

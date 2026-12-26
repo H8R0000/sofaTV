@@ -58,11 +58,6 @@ export function paneSize(pane:Pane,size:number,available:number) {
   return Math.max(min,Math.min(max,Math.round(size)))
 }
 
-export function roomLabel(hostname:string) {
-  if (['localhost','127.0.0.1','[::1]'].includes(hostname)) return 'Локально'
-  return hostname.endsWith('.ts.net') ? 'Tailscale' : 'По сети'
-}
-
 export function callingElsewhere(room:Snapshot) {
   const callId=room.presence?.find(p=>p.id===room.profileId)?.callId
   return !!callId && callId!==room.self

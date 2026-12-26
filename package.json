@@ -1,6 +1,6 @@
 {
   "name": "sofatv",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,6 +13,7 @@
     "lan": "npm run build && node server/index.ts --lan",
     "tailscale": "npm run build && node server/index.ts --tailscale",
     "desktop": "npm --prefix desktop start",
+    "desktop:dev": "concurrently --kill-others --success first --names server,desktop --prefix-colors cyan,magenta \"node --watch --watch-preserve-output server/index.ts --dev\" \"node desktop/scripts/dev.mjs\"",
     "desktop:setup": "npm --prefix desktop run setup",
     "desktop:personal": "set SOFATV_PERSONAL=1&& npm run desktop:setup",
     "test": "node --test \"desktop/src/**/*.test.ts\" \"client/src/**/*.test.ts\" \"shared/**/*.test.ts\" \"server/**/*.test.ts\"",

@@ -1,16 +1,16 @@
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, screen, session, Tray } from 'electron'
+import { app, BrowserWindow, dialog, Menu, nativeImage, screen, session, Tray } from 'electron'
 import { preferences, shouldHide } from './preferences.ts'
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
-import { address, connect, startup } from './server.ts'
+import { address, connect, startup, developmentOrigin } from './server.ts'
 import { setupMedia } from './permissions.ts'
 import { setupUpdates } from './update-window.ts'
 
 const webPreferences = { sandbox: true, contextIsolation: true, nodeIntegration: false }
 
-// Keep the existing Electron profile, including cookies and device permissions.
-if (app.isPackaged) {
-  const profile=join(app.getPath('appData'),'sofaTV Desktop')
+const local = developmentOrigin(app.isPackaged, process.argv)
+if (app.isPackaged || local) {
+  const profile=join(app.getPath('appData'),local ? 'SofaTV Local Dev' : 'sofaTV Desktop')
   mkdirSync(profile,{recursive:true})
   app.setPath('userData',profile)
   app.setPath('sessionData',profile)
@@ -41,17 +41,12 @@ async function start() {
   app.on('will-quit',()=>tray?.destroy())
 
   const file = join(app.getPath('userData'), 'server.txt')
-  const launcher = new BrowserWindow({
-    width: 500, height: 360, show:false, resizable: false, backgroundColor: '#171620',
-    webPreferences: { ...webPreferences, preload: join(import.meta.dirname, '../windows/launcher/preload.cjs') }
-  })
-  launcher.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  launcher.webContents.on('will-navigate', event => event.preventDefault())
-  launcher.on('closed', () => {if (!quitting) app.quit()})
+  let launcher: BrowserWindow | undefined
   let currentViewer: BrowserWindow | undefined
   function restore() {
     hidden=false
     const window=currentViewer ?? launcher
+    if (!window) return
     if (window.isMinimized()) window.restore()
     window.show()
     window.focus()
@@ -66,11 +61,11 @@ async function start() {
     })
   }
   app.on('second-instance',restore)
-  handleClose(launcher)
-  function createTray(data:string) {
+  function createTray(window:BrowserWindow,data:string) {
     const icon=nativeImage.createFromDataURL(data)
     if (icon.isEmpty()) throw new Error('Empty tray icon')
-    launcher.setIcon(icon)
+    window.setIcon(icon)
+    if (tray) return
     tray=new Tray(icon)
     tray.setToolTip('SofaTV')
     tray.on('click',restore)
@@ -78,7 +73,8 @@ async function start() {
       {label:'Открыть',click:restore},
       {label:'Настройки',click:()=>{
         restore()
-        void media.settings(currentViewer ?? launcher,true)
+        const target=currentViewer ?? launcher
+        if (target) void media.settings(target,true)
       }},
       {type:'separator'},
       {label:'Выйти',click:()=>app.quit()}
@@ -89,9 +85,8 @@ async function start() {
     if (version === available) return
     available = version
     if (currentViewer) setMenu(currentViewer)
-    launcher.webContents.send('version', version)
+    launcher?.webContents.send('version', version)
   })
-  launcher.webContents.ipc.on('updates', openUpdates)
 
   function createViewer(origin: string) {
     const viewer = new BrowserWindow({
@@ -112,9 +107,15 @@ async function start() {
       if (details.isMainFrame && !details.isSameDocument) leaveMini()
     })
     contents.on('render-process-gone',leaveMini)
+    function fromViewer(event: Electron.IpcMainEvent) {
+      return viewer===currentViewer && event.senderFrame===contents.mainFrame &&
+        URL.parse(contents.getURL())?.origin===origin
+    }
+    contents.ipc.on('open-settings',event=>{
+      if (fromViewer(event)) void media.settings(viewer,true)
+    })
     contents.ipc.on('mini-view',(event,enabled)=>{
-      if (viewer!==currentViewer || event.senderFrame!==contents.mainFrame ||
-          URL.parse(contents.getURL())?.origin!==origin) return
+      if (!fromViewer(event)) return
       if (!enabled) return leaveMini()
       if (previous) return
       const area=screen.getDisplayMatching(viewer.getBounds()).workArea
@@ -142,43 +143,60 @@ async function start() {
       submenu: [{
         label: 'Сменить сервер', accelerator: 'Ctrl+Shift+S',
         click() {
-          launcher.show()
-          launcher.webContents.send('change')
+          void openLauncher(new URL(viewer.webContents.getURL()).origin)
           viewer.destroy()
         }
       }]
-    }, {
-      label: 'Настройки',
-      submenu: [
-        { label: 'Приложение', click: () => media.settings(viewer,true) },
-        { label: 'Микрофон и камера', click: () => media.settings(viewer) }
-      ]
     }, {
       label: available ? 'Обновление ' + available : 'Обновления',
       submenu: [{ label: 'Обновления SofaTV', click: openUpdates }]
     }]))
   }
 
-  let busy = false
-  ipcMain.handle('startup', (event,icon:string) => {
-    if (event.sender === launcher.webContents) {
+  function openLauncher(currentOrigin?: string) {
+    const window = new BrowserWindow({
+      width: 500, height: 360, show:false, resizable: false, backgroundColor: '#171620',
+      webPreferences: { ...webPreferences, preload: join(import.meta.dirname, '../windows/launcher/preload.cjs') }
+    })
+    launcher = window
+    handleClose(window)
+    window.on('closed', () => {
+      launcher = undefined
+      if (!currentViewer && !quitting) app.quit()
+    })
+    const contents = window.webContents
+    contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+    contents.on('will-navigate', event => event.preventDefault())
+    contents.ipc.on('updates', openUpdates)
+    contents.ipc.handle('startup', (_,icon:string) => {
       try {
-        if (!tray) createTray(icon)
+        createTray(window,icon)
       } catch {
         hidden=false
         tray?.destroy()
         tray=undefined
       }
-      if (!hidden) launcher.show()
-      launcher.webContents.send('version', available)
+      if (!hidden) window.show()
+      contents.send('version', available)
+      if (currentOrigin) return { value: currentOrigin, auto: false }
       return startup(file, app.isPackaged
         ? join(process.resourcesPath, 'desktop-server.txt')
         : join(import.meta.dirname, '../../../.local-bin/desktop-server.txt'))
-    }
-  })
-  ipcMain.handle('connect', async (event, value: string) => {
-    if (event.sender !== launcher.webContents || busy || typeof value !== 'string') return 'invalid'
-    busy = true
+    })
+    let busy = false
+    contents.ipc.handle('connect', async (_, value: string) => {
+      if (busy || typeof value !== 'string') return 'invalid'
+      busy = true
+      try {
+        return await openViewer(window, value)
+      } finally {
+        busy = false
+      }
+    })
+    return window.loadFile(join(import.meta.dirname, '../windows/launcher/index.html'))
+  }
+
+  async function openViewer(source: BrowserWindow, value: string) {
     let viewer: BrowserWindow | undefined
     const result = await connect(file, value, async origin => {
       const window = createViewer(origin)
@@ -194,8 +212,7 @@ async function start() {
         clearTimeout(timer)
       }
     })
-    busy = false
-    if (!viewer || result === 'failed' || result === 'invalid') {
+    if (source.isDestroyed() || !viewer || result === 'failed' || result === 'invalid') {
       viewer?.destroy()
       return result
     }
@@ -205,14 +222,30 @@ async function start() {
     setMenu(viewer)
     viewer.on('closed', () => {
       currentViewer = undefined
-      if (!launcher.isDestroyed() && !launcher.isVisible()) launcher.destroy()
+      if (!launcher && !quitting) app.quit()
     })
-    launcher.hide()
+    source.destroy()
     if (!hidden) viewer.show()
     if (result === 'unsaved') {
       void dialog.showMessageBox(viewer, { type: 'warning', message: 'Не удалось сохранить адрес сервера.' })
     }
     return result
-  })
-  await launcher.loadFile(join(import.meta.dirname, '../windows/launcher/index.html'))
+  }
+  if (local) {
+    const viewer = createViewer(local)
+    currentViewer = viewer
+    media.activate(viewer, local)
+    process.once('message', message => {
+      if (message === 'restart') app.quit()
+    })
+    viewer.on('closed', () => app.quit())
+    try {
+      await viewer.loadURL(local)
+      viewer.setTitle('SofaTV · Разработка')
+      viewer.show()
+    } catch (error) {
+      console.error(error)
+      app.exit(1)
+    }
+  } else await openLauncher()
 }

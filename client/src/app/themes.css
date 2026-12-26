@@ -69,7 +69,6 @@
 .themeSample { height:64px; position:relative; background:linear-gradient(to right,var(--side) 22%,var(--base) 22%) }
 .themeSample::before { content:''; position:absolute; inset:12% 7% 38% 29%; background:linear-gradient(115deg,var(--raise),var(--active)); border-radius:2px }
 .themeSample::after { content:''; position:absolute; inset:72% 45% 13% 29%; border-radius:2px; background:var(--accent) }
-.profileServer { font-size:13px; overflow-wrap:anywhere; margin-top:26px; border-top:1px solid var(--line); padding-top:16px }
 @container (max-width:580px) {
   .petChoices { grid-template-columns:repeat(4,minmax(0,56px)); max-width:340px; gap:18px }
   .themeChoices { grid-template-columns:repeat(auto-fit,minmax(min(114px,100%),1fr)) }

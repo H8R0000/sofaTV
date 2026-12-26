@@ -40,7 +40,6 @@ window.addEventListener('DOMContentLoaded', async () => {
     void openServer()
   }
   change.onclick = edit
-  ipcRenderer.on('change', edit)
   const icon=document.createElement('canvas')
   icon.width=icon.height=32
   const owl=new Image()
