@@ -32,39 +32,76 @@ function fixture() {
       }
     },
     async downloadUpdate() { calls.push('download') },
-    quitAndInstall(silent: boolean) { assert.equal(silent, false); calls.push('install') }
+    quitAndInstall(silent: boolean, restart: boolean) { assert.ok(silent && restart); calls.push('install') }
   }
   const updates = createUpdates(updater, async () => [release], () => {})
   return { calls, updater, updates }
 }
 
-test('отмена прерывает загрузку, поздний успех не запускает установку, повтор работает', async () => {
-  const { calls, updates } = fixture()
-  await updates.check()
-  const pending = updates.install()
+test('отмена не даёт позднему успеху запустить установку или повторную фоновую загрузку', async () => {
+  const { calls, updates, updater } = fixture()
+  let finish!: () => void
+  const started = new Promise<void>(resolve => {
+    updater.downloadUpdate = () => new Promise<void>(done => {
+      calls.push('download')
+      finish = done
+      resolve()
+    })
+  })
+  const pending = updates.check()
+  await Promise.race([started, pending])
+  assert.equal(updates.state.phase, 'downloading')
   updates.progress(25, 256, 1024)
   assert.equal(updates.state.transferred, 256)
   updates.cancel()
   updates.cancel()
+  finish()
   await pending
+  await updates.check(true)
   assert.equal(updates.state.phase, 'cancelled')
-  assert.equal(calls.filter(call => call === 'cancel').length, 1)
-  assert.ok(!calls.includes('install'))
+  assert.deepEqual(calls.slice(1), ['download', 'cancel'])
+  updater.downloadUpdate = async () => {}
   await updates.check()
-  await updates.install()
-  assert.equal(calls.at(-1), 'install')
+  assert.equal(updates.state.phase, 'ready')
 })
 
-test('проверка ничего не устанавливает, двойной клик запускает одно обновление', async () => {
+test('скачивает в фоне один раз и ждёт подтверждения для тихой установки с перезапуском', async () => {
   const { calls, updater, updates } = fixture()
-  await updates.install()
-  await updates.check()
+  await updates.install('0.10.0')
+  await Promise.all([updates.check(true), updates.check(true)])
   assert.equal(updater.autoDownload, false)
   assert.equal(updater.autoInstallOnAppQuit, false)
-  assert.deepEqual(calls, ['https://github.com/H8R0000/sofaTV/releases/download/v0.10.0/'])
-  assert.equal(updates.state.phase, 'available')
-  await Promise.all([updates.install(), updates.install(), updates.check()])
+  assert.equal(updates.state.phase, 'ready')
+  assert.equal(updates.state.version, '0.10.0')
+  updates.install('0.9.9')
+  await updates.check(true)
+  assert.deepEqual(calls, ['https://github.com/H8R0000/sofaTV/releases/download/v0.10.0/', 'download'])
+  await Promise.all([updates.install('0.10.0'), updates.install('0.10.0'), updates.check()])
   assert.deepEqual(calls.slice(1), ['download', 'install'])
+})
+
+test('фоновая проверка не теряет готовую версию при сбое сети и замечает следующий выпуск', async () => {
+  const { calls, updater } = fixture()
+  let version = '0.10.0'
+  const check = updater.checkForUpdates
+  updater.checkForUpdates = async () => {
+    const result = await check()
+    result.updateInfo.version = version
+    return result
+  }
+  const updates = createUpdates(updater, async () => {
+    if (!version) throw Error('offline')
+    return [{ ...release, tag_name: 'v' + version }]
+  }, () => {})
+  await updates.check(true)
+  version = ''
+  await updates.check(true)
+  assert.deepEqual(updates.state, { phase: 'ready', version: '0.10.0' })
+  version = '0.11.0'
+  await updates.check(true)
+  assert.deepEqual(updates.state, { phase: 'ready', version })
+  updates.install('0.10.0')
+  assert.ok(!calls.includes('install'))
 })
 
 test('после сбоя GitHub проверку можно повторить, отсутствие релиза не запускает загрузку', async () => {
@@ -79,7 +116,7 @@ test('после сбоя GitHub проверку можно повторить,
   online = true
   await updates.check()
   assert.equal(updates.state.phase, 'current')
-  await updates.install()
+  await updates.install('0.10.0')
   assert.deepEqual(calls, [])
 })
 
@@ -92,12 +129,12 @@ test('подмена адреса установщика и сбой загру�
     return result
   }
   await updates.check()
-  await updates.install()
+  await updates.install('0.10.0')
   assert.equal(updates.state.phase, 'error')
   updater.checkForUpdates = check
-  await updates.check()
   updater.downloadUpdate = async () => { throw Error('checksum') }
-  await updates.install()
+  await updates.check()
+  await updates.install('0.10.0')
   assert.equal(updates.state.phase, 'error')
   assert.equal(calls.includes('install'), false)
 })

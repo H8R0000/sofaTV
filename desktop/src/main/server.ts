@@ -31,7 +31,7 @@ export async function connect(file: string, value: string, load: (url: string) =
   try {
     const page = await load(origin)
     if (page.status !== 200 || new URL(page.url).origin !== origin ||
-        !/^sofaTV\b/i.test(page.title)) return 'failed'
+        !/^SofaTV\b/i.test(page.title)) return 'failed'
   } catch {
     return 'failed'
   }

@@ -22,7 +22,7 @@ async function visibleWindow(prefix) {
 }
 
 app.whenReady().then(async () => {
-  protocol.handle('https', () => new Response('<title>sofaTV</title>', {
+  protocol.handle('https', () => new Response('<title>SofaTV</title>', {
     headers: { 'Content-Type': 'text/html' }
   }))
   let serverMenu

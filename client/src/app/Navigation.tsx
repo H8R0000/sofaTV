@@ -57,7 +57,7 @@ export function Navigation({tab,room,people,stage,send,signal}:Props) {
       if ((event.target as Element).closest('a')) setMobileOpen(false)
     }}>
       <div className="navHead">
-        <a className="brand" href="#/">sofaTV</a>
+        <a className="brand" href="#/">SofaTV</a>
         <button title={toggle} aria-label={toggle} aria-expanded={!collapsed} onClick={resize}>
           {collapsed?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}
         </button>

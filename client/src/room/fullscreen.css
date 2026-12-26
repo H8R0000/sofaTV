@@ -55,3 +55,8 @@ html[data-mini] .screen button[data-mini]::after { content:'Вернуть' }
   .roomLayout:fullscreen .chatCard:only-child,
   .roomLayout:fullscreen .roomPanel:not(:has(.camera)) .chatCard { grid-row:1/-1 }
 }
+.roomLayout:fullscreen:has([data-panel-hidden]) {
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr);
+}
+.roomLayout:fullscreen:has([data-panel-hidden]) > :is(.roomPanel,.splitter.sidebar) { display:none }

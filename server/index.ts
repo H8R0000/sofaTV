@@ -30,4 +30,4 @@ if (dev) {
 }
 const address = await app.listen({host, port})
 const base = serve ? 'https://'+dns : address
-console.log('sofaTV', token ? base+'/join/'+token : base)
+console.log('SofaTV', token ? base+'/join/'+token : base)

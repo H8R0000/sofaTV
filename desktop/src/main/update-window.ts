@@ -1,4 +1,4 @@
-import { app, BrowserWindow, type ClientRequest } from 'electron'
+import { app, BrowserWindow, Notification, type ClientRequest } from 'electron'
 import updater from 'electron-updater'
 import type { ElectronHttpExecutor } from 'electron-updater/out/electronHttpExecutor.js'
 import { join } from 'node:path'
@@ -6,6 +6,7 @@ import { createUpdates, releases, type UpdateState } from './updates.ts'
 
 export function setupUpdates(onVersion: (version?: string) => void) {
   let window: BrowserWindow | undefined
+  let notice: Notification | undefined
   const { autoUpdater } = updater
   autoUpdater.allowDowngrade = false
   autoUpdater.allowPrerelease = false
@@ -24,7 +25,20 @@ export function setupUpdates(onVersion: (version?: string) => void) {
     if (state.phase === 'cancelled') download?.abort()
     if (state.phase !== 'downloading') download = undefined
     send(state)
-    onVersion(state.version)
+    if (state.phase !== 'ready') {
+      notice?.close()
+      notice = undefined
+    }
+    onVersion(state.phase === 'ready' ? state.version : undefined)
+    if (state.phase === 'ready' && (!window?.isVisible() || window.isMinimized()) && Notification.isSupported()) {
+      notice = new Notification({
+        title: 'Обновление SofaTV ' + state.version + ' готово',
+        body: 'Обновить приложение сейчас?',
+        silent: true
+      })
+      notice.on('click', () => { void open() })
+      notice.show()
+    }
   })
   autoUpdater.on('download-progress', info => updates.progress(info.percent, info.transferred, info.total))
   autoUpdater.on('error', () => {
@@ -36,28 +50,38 @@ export function setupUpdates(onVersion: (version?: string) => void) {
   }
 
   async function open() {
-    if (window) return window.focus()
+    if (window) {
+      if (window.isMinimized()) window.restore()
+      return window.focus()
+    }
     const panel = new BrowserWindow({
-      width: 480, height: 335, show: false, resizable: false, backgroundColor: '#201b2d',
+      width: 420, height: 150, useContentSize: true, show: false, resizable: false, backgroundColor: '#201b2d',
       webPreferences: {
         sandbox: true, contextIsolation: true, nodeIntegration: false,
         preload: join(import.meta.dirname, '../windows/updates/preload.cjs')
       }
     })
     window = panel
-    panel.on('close', updates.cancel)
     panel.on('closed', () => { window = undefined })
     const contents = panel.webContents
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))
     contents.on('will-navigate', event => event.preventDefault())
+    contents.ipc.on('content-height', (_, height: number) => {
+      if (Number.isInteger(height) && height > 0 && height <= 600) panel.setContentSize(420, height)
+    })
     contents.ipc.on('check', () => { if (app.isPackaged) void updates.check() })
-    contents.ipc.on('install', () => { if (app.isPackaged) void updates.install() })
+    contents.ipc.on('install', (_, version: string) => { if (app.isPackaged) updates.install(version) })
     contents.ipc.on('cancel', updates.cancel)
     await panel.loadFile(join(import.meta.dirname, '../windows/updates/index.html'))
     send(app.isPackaged ? updates.state : { phase: 'dev' })
     panel.show()
   }
 
-  if (app.isPackaged) void updates.check()
+  if (app.isPackaged) {
+    const check = () => { void updates.check(true) }
+    check()
+    const timer = setInterval(check, 30 * 60 * 1000)
+    app.once('before-quit', () => clearInterval(timer))
+  }
   return open
 }

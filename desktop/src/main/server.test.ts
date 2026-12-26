@@ -40,7 +40,7 @@ test('после перезапуска остаётся только после
   assert.equal(savedAddress(file), null)
   writeFileSync(file, 'javascript:alert(0)')
   assert.equal(savedAddress(file), null)
-  const ok = async (url: string) => ({ url, status: 200, title: 'sofaTV · Кинозал' })
+  const ok = async (url: string) => ({ url, status: 200, title: 'SofaTV · Кинозал' })
   assert.equal(await connect(file, 'http://a', async () => assert.fail()), 'invalid')
   assert.equal(await connect(file, 'https://A/', ok), 'connected')
   for (const load of [

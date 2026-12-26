@@ -71,6 +71,7 @@ async function start() {
     tray.on('click',restore)
     tray.setContextMenu(Menu.buildFromTemplate([
       {label:'Открыть',click:restore},
+      {label:'Обновления',click:openUpdates},
       {label:'Настройки',click:()=>{
         restore()
         const target=currentViewer ?? launcher

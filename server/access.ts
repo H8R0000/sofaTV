@@ -27,7 +27,7 @@ export function registerAccess(app: FastifyInstance, access?: Access) {
         .redirect('/')
     }
     if (!request.headers.cookie?.split(/;\s*/).includes('sofaTV='+access.token)) {
-      return reply.code(403).type('text/plain; charset=utf-8').send('Откройте ссылку из терминала sofaTV')
+      return reply.code(403).type('text/plain; charset=utf-8').send('Откройте ссылку из терминала SofaTV')
     }
   })
 }

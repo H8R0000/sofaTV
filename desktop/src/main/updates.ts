@@ -6,7 +6,7 @@ type Release = {
 }
 
 export type UpdateState = {
-  phase: 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'cancelled' | 'installing' | 'error' | 'dev'
+  phase: 'idle' | 'checking' | 'current' | 'ready' | 'downloading' | 'cancelled' | 'installing' | 'error' | 'dev'
   version?: string
   percent?: number
   transferred?: number
@@ -33,7 +33,7 @@ const installer = 'sofaTV-Setup.exe'
 
 export async function releases(): Promise<Release[]> {
   const response = await fetch('https://api.github.com/repos/' + repo + '/releases?per_page=100', {
-    headers: { 'User-Agent': 'sofaTV-Desktop' }, signal: AbortSignal.timeout(15000)
+    headers: { 'User-Agent': 'SofaTV-Desktop' }, signal: AbortSignal.timeout(15000)
   })
   if (!response.ok) throw Error('GitHub ' + response.status)
   return response.json()
@@ -57,12 +57,19 @@ export function createUpdates<T extends Cancellation>(updater: Updater<T>, list:
   }
   function fail() { set({ phase: 'error' }) }
 
-  async function check() {
-    if (['checking', 'downloading', 'installing'].includes(state.phase)) return
+  let checking = false
+  async function check(background = false) {
+    if (checking || ['downloading', 'installing'].includes(state.phase)) return
+    checking = true
+    const previous = state
+    const keep = previous.phase === 'ready' || (background && previous.phase === 'cancelled')
     token = undefined
-    set({ phase: 'checking' })
+    if (!keep) set({ phase: 'checking' })
     try {
       const tag = latestTag(await list())
+      if (keep && (state !== previous || !tag ||
+          tag.localeCompare('v' + previous.version, 'en', { numeric: true }) <= 0)) return
+      if (keep) set({ phase: 'checking' })
       if (!tag) return set({ phase: 'current' })
       updater.setFeedURL({ provider: 'generic', url: 'https://github.com/' + repo + '/releases/download/' + tag + '/' })
       const result = await updater.checkForUpdates()
@@ -72,23 +79,23 @@ export function createUpdates<T extends Cancellation>(updater: Updater<T>, list:
       if ('v' + version !== tag || files.length !== 1 || files[0].url !== installer ||
           !/^[A-Za-z0-9+/]{86}==$/.test(files[0].sha512)) return fail()
       if (!result.cancellationToken) return fail()
-      token = result.cancellationToken
-      set({ phase: 'available', version })
-    } catch { fail() }
+      const active = token = result.cancellationToken
+      set({ phase: 'downloading', version, percent: 0 })
+      await updater.downloadUpdate(active)
+      if (!active.cancelled) set({ phase: 'ready', version })
+    } catch {
+      if (!token?.cancelled && state !== previous && state.phase !== 'installing') fail()
+    } finally {
+      checking = false
+    }
   }
 
-  async function install() {
-    if (state.phase !== 'available' || !token) return
-    const active = token
-    set({ phase: 'downloading', version: state.version, percent: 0 })
+  function install(version: string | undefined) {
+    if (state.phase !== 'ready' || version !== state.version) return
+    set({ phase: 'installing' })
     try {
-      await updater.downloadUpdate(active)
-      if (active.cancelled) return
-      set({ phase: 'installing' })
-      updater.quitAndInstall(false, true)
-    } catch {
-      if (!active.cancelled) fail()
-    }
+      updater.quitAndInstall(true, true)
+    } catch { fail() }
   }
 
   function cancel() {

@@ -18,4 +18,4 @@ if (source) {
 const {rooms,create}=openRooms(folder)
 if (rooms.size===1) create('Кинозал')
 const app=createApp(folder,undefined,undefined,{api:demoApi(resolve(media,'.samples/demo.mkv')),demo:true})
-console.log('sofaTV · Проверка',await app.listen({host:'127.0.0.1',port:3213}))
+console.log('SofaTV · Проверка',await app.listen({host:'127.0.0.1',port:3213}))

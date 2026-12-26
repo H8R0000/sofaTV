@@ -44,7 +44,7 @@ export function downloads(library:Library,api:Api,publish:()=>void) {
   }
   async function owned(j:Job) {
     const item=await info(j.hash)
-    check(!item || resolve(item.save_path)===folder(j),'Раздача уже существует вне sofaTV')
+    check(!item || resolve(item.save_path)===folder(j),'Раздача уже существует вне SofaTV')
     return item
   }
   async function contents(j:Job) {

@@ -19,7 +19,7 @@ export function RutubePlayer({videoId,state,send,children}: {
 }) {
   const iframe = useRef<HTMLIFrameElement>(null)
   const [player] = useState(() => rutubePlayer(message => {
-    console.info('[sofaTV → RUTUBE]',message.type,message.data)
+    console.info('[SofaTV → RUTUBE]',message.type,message.data)
     iframe.current?.contentWindow?.postMessage(JSON.stringify(message),origin)
   }))
   const [status,setStatus] = useState('Загрузка RUTUBE…')
@@ -48,7 +48,7 @@ export function RutubePlayer({videoId,state,send,children}: {
       const playing = player.update(type,data)
       if (type === 'player:changeState') {
         setPlaying(player.isPlaying())
-        console.info('[RUTUBE → sofaTV]',data.state ?? data.status,player.getCurrentTime())
+        console.info('[RUTUBE → SofaTV]',data.state ?? data.status,player.getCurrentTime())
       }
       if (type === 'player:error') {
         clearTimeout(timeout)
@@ -91,7 +91,7 @@ export function RutubePlayer({videoId,state,send,children}: {
   }
   useEffect(() => {
     if (!ready) return
-    console.info('[sofaTV · комната]',state.revision,state.action,state.position)
+    console.info('[SofaTV · комната]',state.revision,state.action,state.position)
     setStatus('')
     if (player.takeLocalCommand(state)) {
       pending.current = state.playing === player.isPlaying() ? null : state.playing
@@ -118,7 +118,7 @@ export function RutubePlayer({videoId,state,send,children}: {
   },[player,state,ready])
 
   function control(command:Command) {
-    console.info('[sofaTV · панель]',command.type)
+    console.info('[SofaTV · панель]',command.type)
     player.control(command,send)
   }
   function seek(position:number) {

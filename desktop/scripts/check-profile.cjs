@@ -27,6 +27,8 @@ app.whenReady().then(async () => {
   const html = readFileSync(join(client, 'index.html'), 'utf8').replace('</head>', `<script>
     window.WebSocket = class {
       constructor() {
+        window.setMovie = () => this.onmessage?.({data:JSON.stringify({...${JSON.stringify(room)}, current:'1',
+          movies:[{id:'1',title:'Test'}], state:{revision:1,position:0,playing:false,updatedAt:0},serverNow:0})})
         window.setVoice = voice => this.onmessage?.({data:JSON.stringify({...${JSON.stringify(room)}, voice})})
         setTimeout(() => window.setVoice([]))
       }
@@ -48,6 +50,7 @@ app.whenReady().then(async () => {
   assert.equal(await run('document.querySelector(".profile").textContent'), 'Кот')
   const message = () => run('document.querySelector(".navVoice")?.textContent')
   const first = await message()
+  const brand = await run('[document.title,document.querySelector(".brand").textContent]')
   const loaded = require('node:events').once(viewer.webContents, 'did-finish-load')
   viewer.reload()
   await loaded
@@ -88,7 +91,31 @@ app.whenReady().then(async () => {
   await run('document.querySelector(".navHead button").click()')
   await waitFor(() => run('document.querySelector(".profile svg").getBoundingClientRect().width > 0'))
   await run('document.fonts.ready.then(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))')
-  console.log('Профиль и настройки Desktop доступны отдельно в обоих размерах меню')
+  await run(`window.setMovie(); location.hash='/room/main'`)
+  await waitFor(() => run('!!document.querySelector(".roomLayout video")'))
+  const full = script => viewer.webContents.executeJavaScript(script, true)
+  await full('document.querySelector(".roomLayout").requestFullscreen()')
+  await waitFor(() => run('!!document.fullscreenElement'))
+  const width = () => run('document.querySelector(".roomPanel").offsetWidth')
+  const before = await width()
+  assert.ok(before > 0)
+  const toggle = label => run(`document.querySelector('button[title="${label}"]')?.click()`)
+  assert.ok(await run(`!!document.querySelector('button[title="Скрыть панель"]')`))
+  await toggle('Скрыть панель')
+  await waitFor(async () => await width() === 0)
+  assert.ok(await run('document.querySelector(".stage").offsetWidth === document.fullscreenElement.clientWidth'))
+  await toggle('Показать панель')
+  await waitFor(async () => await width() === before)
+  await toggle('Скрыть панель')
+  await waitFor(async () => await width() === 0)
+  await run('document.exitFullscreen()')
+  await waitFor(async () => await width() > 0)
+  await full('document.querySelector(".roomLayout").requestFullscreen()')
+  await waitFor(async () => await width() === before)
+  assert.ok(await run(`!!document.querySelector('button[title="Скрыть панель"]')`))
+  await run('document.exitFullscreen()')
+  assert.deepEqual(brand, ['SofaTV · Кинозал', 'SofaTV'])
+  console.log('Профиль, настройки Desktop и скрытие панели в полном экране проверены')
   app.quit()
 }).catch(error => {
   console.error(error)
