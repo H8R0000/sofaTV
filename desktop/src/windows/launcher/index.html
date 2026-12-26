@@ -2,15 +2,24 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; script-src 'self'; style-src 'unsafe-inline'; form-action 'none'">
+  <script type="module" src="./scene.js"></script>
   <title>SofaTV</title>
   <style>
-    body { margin: 32px; background: #171620; color: #faf8ff; font: 15px "Segoe UI", sans-serif }
-    h1 { display: flex; align-items: center; gap: 12px; margin: 0 0 24px; font-size: 26px }
-    input, button { border-radius: 10px; padding: 11px 16px; font: inherit }
+    html { overflow:hidden }
+    body { display:flow-root; margin: 0; background: #201b2d; color: #faf8ff; font: 15px "Segoe UI", sans-serif }
+    canvas { display:block; width:100%; image-rendering:pixelated }
+    h1 { display: flex; align-items: center; gap: 10px; margin: 16px 24px; font-size: 22px }
+    h1 img { width:32px }
+    form { margin:0 24px 20px }
+    input, button { border-radius: 5px; padding: 10px 14px; font: inherit }
     input { width: 100%; box-sizing: border-box; margin-top: 8px; background: #242331; border: 1px solid #555367; color: inherit }
     :focus-visible { outline: 2px solid #ff7991 }
-    p { margin: 8px 0; min-height: 44px; color: #ffabbc }
+    p { margin: 10px 0; color: #ffabbc }
+    p:empty { display:none }
+    .connecting form, .connecting #updates { display:none }
+    #status { margin-left:auto; color:#d7c6f4; font-size:15px; font-weight:400 }
+    body:not(.connecting) #status { display:none }
     button { border: none; background: #ff7991; color: #22131d; font-weight: 600; cursor: pointer }
     button:hover { filter: brightness(1.12) }
     button:disabled { opacity: .6 }
@@ -18,8 +27,9 @@
     #updates { margin-left: auto; padding: 6px; background: transparent; color: #d7c6f4; font: 500 14px "Segoe UI", sans-serif }
   </style>
 </head>
-<body>
-  <h1><img src="../../assets/owl44.svg" alt="">SofaTV<button id="updates">Обновления</button></h1>
+<body class="connecting">
+  <canvas width="264" height="116" aria-hidden="true"></canvas>
+  <h1><img src="../../assets/owl44.svg" alt="">SofaTV<span id="status" role="status">Подключаемся…</span><button id="updates">Обновления</button></h1>
   <form>
     <label>Адрес сервера<input autofocus autocomplete="off" spellcheck="false" placeholder="https://example.org"></label>
     <p role="status"></p>

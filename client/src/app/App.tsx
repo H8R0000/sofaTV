@@ -128,6 +128,6 @@ export function App() {
       {error && <p role="alert">{error}</p>}
     </Dialog>}
     </div>
-    {!watching && room.presence && <PresencePanel room={room}/>}
+    {!watching && room.presence && <PresencePanel room={room} library={tab==='library'}/>}
   </main>
 }

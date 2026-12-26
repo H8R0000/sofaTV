@@ -27,6 +27,7 @@ app.whenReady().then(async () => {
   const html = readFileSync(join(client, 'index.html'), 'utf8').replace('</head>', `<script>
     window.WebSocket = class {
       constructor() {
+        window.setPeople = presence => this.onmessage?.({data:JSON.stringify({...${JSON.stringify(room)}, presence})})
         window.setMovie = () => this.onmessage?.({data:JSON.stringify({...${JSON.stringify(room)}, current:'1',
           movies:[{id:'1',title:'Test'}], state:{revision:1,position:0,playing:false,updatedAt:0},serverNow:0})})
         window.setVoice = voice => this.onmessage?.({data:JSON.stringify({...${JSON.stringify(room)}, voice})})
@@ -51,6 +52,15 @@ app.whenReady().then(async () => {
   const message = () => run('document.querySelector(".navVoice")?.textContent')
   const first = await message()
   const brand = await run('[document.title,document.querySelector(".brand").textContent]')
+  await run('window.setPeople([{id:"a",name:"Кот",status:"library"}])')
+  await waitFor(() => run('document.querySelector(".presencePanel canvas")?.offsetWidth > 0'))
+  const pixel = () => run('document.querySelector(".lake").getContext("2d").getImageData(144,72,1,1).data[0]')
+  const single = await pixel()
+  await run('window.setPeople([{id:"a",name:"Кот",status:"library"},{id:"b",name:"Лиса",status:"online"}])')
+  await waitFor(async () => await pixel() !== single)
+  await run('document.querySelector(".presencePanel button").click()')
+  await waitFor(() => run('!document.querySelector(".lake")'))
+  await run('document.querySelector(".presencePanel button").click()')
   const loaded = require('node:events').once(viewer.webContents, 'did-finish-load')
   viewer.reload()
   await loaded

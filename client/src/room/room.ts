@@ -14,6 +14,14 @@ export function roomPeople(people:Presence[]) {
   }
 }
 
+export function couchScene(people:Presence[]) {
+  const online=people.filter(p=>p.status!=='offline')
+  if (!online.length) return 'empty'
+  if (online.length===1) return online[0].watching?'soloSleep':'solo'
+  if (online.some(p=>p.watching)) return 'sleep'
+  return online.filter(p=>p.callId).length>=2?'call':'pair'
+}
+
 export function presenceLabel(status:Presence['status'],watching:boolean|undefined,title?:string) {
   const movie=title ? 'Смотрит «'+title+'»' : 'Смотрит фильм'
   return {

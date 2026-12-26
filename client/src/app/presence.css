@@ -2,6 +2,7 @@
 .presencePanel { display:none; position:sticky; top:0; height:100dvh; border-left:1px solid var(--line) }
 .presencePanel>button { color:var(--muted); padding:8px; position:absolute; top:22px; right:12px }
 .presencePanel.folded { padding:22px 0 }
+.presencePanel .lake { display:none }
 .presencePanel.folded>button { position:static; margin:0 auto 18px }
 .presence h2 { display:flex; align-items:center; gap:9px; font-size:15px; font-weight:600; height:34px; margin:0 0 16px }
 .presence h2 span { color:var(--online); font-size:12px; font-weight:600 }
@@ -38,5 +39,7 @@
   .dashboard:has(>.presencePanel) { grid-template-columns:var(--nav-width) minmax(0,1fr) var(--presence-width,311px) }
   .dashboard:has(>.presencePanel.folded) { grid-template-columns:var(--nav-width) minmax(0,1fr) 64px }
   .presencePanel { display:block }
+  .presencePanel .lake { display:block; width:calc(100% + 36px); height:auto; margin:-22px -18px 16px; image-rendering:pixelated }
+  .presencePanel .lake+button { position:relative; float:right; inset:auto; margin-right:-6px }
 
 }

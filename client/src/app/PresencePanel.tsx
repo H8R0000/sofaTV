@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { PanelRightClose, PanelRightOpen } from 'lucide-react'
 import type { Snapshot } from '../../../shared/playback.ts'
-import { presenceLabel, sidebarWidth } from '../room/room.ts'
+import { couchScene, presenceLabel, sidebarWidth } from '../room/room.ts'
+import { animateLake } from './lake.ts'
 import { Avatar } from './Appearance'
 
 function People({room,compact=false}:{room:Snapshot,compact?:boolean}) {
@@ -29,7 +30,14 @@ function People({room,compact=false}:{room:Snapshot,compact?:boolean}) {
   })
 }
 
-export function PresencePanel({room}:{room:Snapshot}) {
+function Lake({room}:{room:Snapshot}) {
+  const canvas=useRef<HTMLCanvasElement>(null)
+  const scene=couchScene(room.presence ?? [])
+  useLayoutEffect(()=>animateLake(canvas.current!,scene),[scene])
+  return <canvas className="lake" width="264" height="116" aria-hidden="true" ref={canvas}/>
+}
+
+export function PresencePanel({room,library}:{room:Snapshot,library:boolean}) {
   const panel=useRef<HTMLElement>(null)
   useLayoutEffect(()=>{
     const layout=panel.current!.parentElement!
@@ -47,6 +55,7 @@ export function PresencePanel({room}:{room:Snapshot}) {
   const [compact,setCompact]=useState(()=>localStorage.getItem('compactPresence')==='1')
   const toggle=compact?'Развернуть список участников':'Свернуть список участников'
   return <aside ref={panel} aria-label="Участники" className={'presence presencePanel'+(compact?' folded':'')}>
+    {library && !compact && <Lake room={room}/>}
     <button aria-expanded={!compact} title={toggle} aria-label={toggle} onClick={()=>{
       localStorage.setItem('compactPresence',compact?'0':'1')
       setCompact(!compact)

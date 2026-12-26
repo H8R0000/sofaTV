@@ -22,9 +22,15 @@ async function visibleWindow(prefix) {
 }
 
 app.whenReady().then(async () => {
-  protocol.handle('https', () => new Response('<title>SofaTV</title>', {
-    headers: { 'Content-Type': 'text/html' }
-  }))
+  let resume
+  const pending = new Promise(resolve => { resume = resolve })
+  protocol.handle('https', async request => {
+    await pending
+    return new Response('<title>SofaTV</title>', {
+      status: request.url.includes('offline.example') ? 503 : 200,
+      headers: { 'Content-Type': 'text/html' }
+    })
+  })
   let serverMenu
   const build = Menu.buildFromTemplate
   Menu.buildFromTemplate = function (template) {
@@ -33,6 +39,12 @@ app.whenReady().then(async () => {
     return menu
   }
   await import('../dist/main/index.js')
+  const splash = await visibleWindow('file:')
+  await delay(250)
+  assert.ok(await splash.webContents.executeJavaScript(`document.querySelector('#status').offsetWidth > 0 &&
+    document.querySelector('form').offsetWidth === 0 &&
+    document.querySelector('canvas').getContext('2d').getImageData(118,72,1,1).data[0] === 199`))
+  resume()
   let origin = 'https://first.example'
   for (const next of ['https://second.example', 'https://third.example', null]) {
     const viewer = await visibleWindow(origin)
@@ -47,8 +59,16 @@ app.whenReady().then(async () => {
     const pid = launcher.webContents.getOSProcessId()
     assert.ok(viewer.isDestroyed())
     const run = script => launcher.webContents.executeJavaScript(script)
+    assert.ok(await run('!!document.querySelector("canvas")?.getContext("2d").getImageData(132,70,1,1).data[3]'))
     assert.equal(await run('document.querySelector("input").value'), origin)
     assert.equal(await run('document.querySelector("input").readOnly'), false)
+    if (origin === 'https://first.example') {
+      await run('document.querySelector("input").value="https://offline.example"; document.querySelector("form").requestSubmit()')
+      const errorVisible = () => run('document.querySelector("#change").offsetWidth > 0 && document.body.offsetHeight <= innerHeight+1')
+      for (let i = 0; i < 60 && !await errorVisible(); i++) await delay(50)
+      assert.ok(await errorVisible(), 'После ошибки подключения форма помещается в окне')
+      await run('document.querySelector("#change").click()')
+    }
     await run(`document.querySelector("input").value = "${next}"; document.querySelector("form").requestSubmit()`)
     origin = next
     await visibleWindow(origin)

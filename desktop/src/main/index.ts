@@ -156,7 +156,7 @@ async function start() {
 
   function openLauncher(currentOrigin?: string) {
     const window = new BrowserWindow({
-      width: 500, height: 360, show:false, resizable: false, backgroundColor: '#171620',
+      width: 528, height: 296, useContentSize:true, show:false, resizable: false, backgroundColor: '#201b2d',
       webPreferences: { ...webPreferences, preload: join(import.meta.dirname, '../windows/launcher/preload.cjs') }
     })
     launcher = window
@@ -169,6 +169,9 @@ async function start() {
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))
     contents.on('will-navigate', event => event.preventDefault())
     contents.ipc.on('updates', openUpdates)
+    contents.ipc.on('content-height', (_, height: number) => {
+      if (Number.isInteger(height) && height >= 260 && height <= 640) window.setContentSize(528, height)
+    })
     contents.ipc.handle('startup', (_,icon:string) => {
       try {
         createTray(window,icon)

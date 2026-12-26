@@ -112,7 +112,8 @@ MP4 воспроизводится по HTTP Range или через локал�
 | --- | --- |
 | [`src/main/`](../desktop/src/main/) | Основной процесс Electron, подключение к серверу, разрешения и тесты |
 | [`src/windows/`](../desktop/src/windows/) | Выбор сервера в `launcher/`, доступ к устройствам в `devices/`, источник показа в `picker/`, обновления в `updates/`. У каждого окна свои `index.html` и `preload.cts` |
-| [`src/installer/`](../desktop/src/installer/) | Окно мастера WPF, его тесты и анимация озера |
+| [`src/installer/`](../desktop/src/installer/) | Окно мастера WPF и его тесты |
+| [`client/src/app/lake.ts`](../client/src/app/lake.ts) | Общая сцена озера для медиатеки, окна подключения и мастера. При сборке Desktop скрипт `copy-assets.mjs` компилирует её в `dist/assets/lake.js` |
 | [`scripts/`](../desktop/scripts/) | Копирование ресурсов, сборка мастера, интеграция NSIS, конфигурация electron-builder и проверка архива приложения |
 | `dist/`, `release/` | Собранное приложение и установщики. Оба каталога генерируются локально |
 

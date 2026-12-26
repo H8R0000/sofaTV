@@ -1,6 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall, presenceLabel, roomPeople, catalogTab, sidebarWidth } from './room.ts'
+import { callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall, presenceLabel, roomPeople, catalogTab, sidebarWidth, couchScene } from './room.ts'
+
+test('диван показывает профили в сети, совместный звонок и просмотр',()=>{
+  const first={id:'a',name:'А',status:'call' as const,callId:'1'}
+  const second={id:'b',name:'Б',status:'online' as const}
+  assert.equal(couchScene([]),'empty')
+  assert.equal(couchScene([first,{...second,status:'offline'}]),'solo')
+  assert.equal(couchScene([first,second]),'pair')
+  assert.equal(couchScene([first,{...second,callId:'2'}]),'call')
+  assert.equal(couchScene([first,{...second,callId:'2',watching:true}]),'sleep')
+  assert.equal(couchScene([{...first,watching:true}]),'soloSleep')
+})
 
 test('catalog and room share the responsive sidebar width and the saved override',()=>{
   assert.equal(sidebarWidth(1400,0),322)

@@ -1,6 +1,9 @@
 import { ipcRenderer } from 'electron'
 
 window.addEventListener('DOMContentLoaded', async () => {
+  new ResizeObserver(() => {
+    ipcRenderer.send('content-height', Math.ceil(document.documentElement.getBoundingClientRect().height))
+  }).observe(document.body)
   const form = document.querySelector('form')!
   const input = document.querySelector('input')!
   const submit = form.querySelector('button')!
@@ -22,8 +25,9 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   async function openServer() {
     submit.disabled = input.readOnly = change.hidden = true
-    message.textContent = 'Подключение…'
+    document.body.classList.add('connecting')
     const result = await ipcRenderer.invoke('connect', input.value)
+    document.body.classList.remove('connecting')
     submit.disabled = false
     if (result === 'invalid') {
       edit()
@@ -53,4 +57,5 @@ window.addEventListener('DOMContentLoaded', async () => {
   const { value, auto } = await ipcRenderer.invoke('startup',png)
   input.value = value
   if (auto) await openServer()
+  else document.body.classList.remove('connecting')
 })

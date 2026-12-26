@@ -1,4 +1,5 @@
-import { copyFileSync, mkdirSync, readdirSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import ts from 'typescript'
 import { dirname, join } from 'node:path'
 
 function copy(source, target) {
@@ -15,3 +16,8 @@ for (const window of readdirSync('src/windows', { withFileTypes: true })) {
 for (const asset of ['owl16.svg', 'owl44.svg', 'fonts/plex400.ttf', 'fonts/plex600.ttf', 'fonts/plex-OFL.txt']) {
   copy(join('../client/public', asset), join('dist/assets', asset))
 }
+
+const scene = readFileSync('../client/src/app/lake.ts', 'utf8')
+const compilerOptions = { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext }
+writeFileSync('dist/assets/lake.js', ts.transpileModule(scene, {compilerOptions}).outputText)
+copy('src/windows/launcher/scene.js', 'dist/windows/launcher/scene.js')
