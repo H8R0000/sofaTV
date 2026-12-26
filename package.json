@@ -16,7 +16,7 @@
     "desktop:dev": "concurrently --kill-others --success first --names server,desktop --prefix-colors cyan,magenta \"node --watch --watch-preserve-output server/index.ts --dev\" \"node desktop/scripts/dev.mjs\"",
     "desktop:setup": "npm --prefix desktop run setup",
     "desktop:personal": "set SOFATV_PERSONAL=1&& npm run desktop:setup",
-    "test": "node --test \"desktop/src/**/*.test.ts\" \"client/src/**/*.test.ts\" \"shared/**/*.test.ts\" \"server/**/*.test.ts\"",
+    "test": "node --test \"desktop/src/**/*.test.ts\" \"client/src/**/*.test.ts\" \"shared/**/*.test.ts\" \"server/**/*.test.ts\" \"deploy/*.test.mjs\"",
     "build": "tsc --noEmit && vite build client"
   },
   "dependencies": {

@@ -1,0 +1,122 @@
+name: SofaTV
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Версия X.Y.Z без v'
+        required: true
+        type: string
+      notes:
+        description: 'Краткое описание релиза на английском'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sofatv-${{ github.event_name == 'workflow_dispatch' && 'release' || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      desktop: ${{ steps.plan.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Validate release
+        id: plan
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          node deploy/plan.mjs
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Pack and test server
+        env:
+          VERSION: ${{ inputs.version || '0.0.0' }}
+        run: |
+          node deploy/pack.mjs "$VERSION"
+          node deploy/smoke.mjs
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: server
+          path: sofatv-server.tar.gz
+          if-no-files-found: error
+
+  windows:
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm --prefix desktop ci
+      - run: npm --prefix desktop run build
+      - name: Package Windows
+        if: needs.check.outputs.desktop == 'true'
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          npm --prefix desktop version "$env:VERSION" --no-git-tag-version --allow-same-version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run desktop:setup
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: needs.check.outputs.desktop == 'true'
+        with:
+          name: desktop
+          path: |
+            desktop/release/public/sofaTV-Setup.exe
+            desktop/release/public/latest.yml
+          if-no-files-found: error
+
+  publish:
+    needs: [check, windows]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          merge-multiple: true
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ inputs.version }}
+          NOTES: ${{ inputs.notes }}
+          DESKTOP: ${{ needs.check.outputs.desktop }}
+        run: |
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          files=(sofatv-server.tar.gz)
+          if [[ "$DESKTOP" == true ]]; then files+=(sofaTV-Setup.exe latest.yml); fi
+          printf '%s\n' "$NOTES" | gh release create "v$VERSION" "${files[@]}" \
+            --target "$GITHUB_SHA" --title "SofaTV v$VERSION" --notes-file -

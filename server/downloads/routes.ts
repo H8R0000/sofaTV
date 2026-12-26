@@ -12,7 +12,7 @@ export function registerDownloads(app:FastifyInstance,library:Library,api:Api|un
   let error=''
   const state=()=>({enabled:!!queue,demo,job:queue?.status()??null,free:library.storage().free,error})
   app.get(path,async(_,reply)=>reply.header('Cache-Control','no-store').send(state()))
-  if (!queue) return
+  if (!queue) return ()=>false
   let pending:Promise<void>|undefined
   function tick() {
     if (pending || !queue!.status()) return
@@ -34,4 +34,8 @@ export function registerDownloads(app:FastifyInstance,library:Library,api:Api|un
       return reply.code(400).send({error:message(e)})
     } finally {pending=undefined}
   })
+  return ()=>{
+    const job=queue.status()
+    return !!pending || !!job && job.phase!=='paused' && job.phase!=='select'
+  }
 }

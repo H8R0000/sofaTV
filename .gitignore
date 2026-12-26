@@ -10,6 +10,7 @@ node_modules/
 .local-bin/
 dist/
 /desktop/release/
+/sofatv-server.tar.gz
 coverage/
 *.tsbuildinfo
 *.log

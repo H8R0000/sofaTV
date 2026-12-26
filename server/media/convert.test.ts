@@ -78,6 +78,7 @@ test('MKV queue skips a broken file and publishes audio and ASS subtitles with a
   await copyFile(file,join(dir,'Demo.S01E03.mkv'))
   const app=createApp(dir)
   await app.ready()
+  assert.equal(app.prepareUpdate(),false,'MKV import holds server updates')
   const percents:number[]=[]
   const transitions:(number|undefined)[]=[]
   t.after(async()=>{for(const socket of app.websocketServer.clients) socket.terminate();await app.close()})

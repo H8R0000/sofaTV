@@ -14,7 +14,7 @@ function animalName(taken:string[]) {
 }
 
 export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeof openRooms>,
-  library: Library, retryImports: () => void, profileFolder?:string) {
+  library: Library, retryImports: () => void, profileFolder?:string, draining=()=>false) {
   const {rooms, create} = store
   const {remember, select, refresh, files, addLink} = library
   const lobby=new Room('','')
@@ -71,6 +71,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
   }
 
   app.get<{Querystring:{room?:string,viewing?:string,browser?:string}}>('/room', {websocket: true}, (socket,request) => {
+    if (draining()) return socket.close(1012)
     const self=crypto.randomUUID()
     const r=rooms.get(request.query.room ?? '') ?? lobby
     const {members,voice,chat}=r
@@ -88,6 +89,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       if (request.query.viewing!=='0') r.watching.add(self)
     }
     socket.on('message', raw => {
+      if (draining()) return socket.close(1012)
       let input: unknown
       try { input = JSON.parse(raw.toString()) } catch { return }
       if (!input || typeof input !== 'object' || !('type' in input)) return

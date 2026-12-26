@@ -4,8 +4,9 @@ import { createApp } from './app.ts'
 import { qbit } from './downloads/qbit.ts'
 import { randomBytes } from 'node:crypto'
 import { networkInterfaces } from 'node:os'
+import { listenForUpdates } from './deploy/control.ts'
 
-const folder = resolve(import.meta.dirname, '../media')
+const folder = process.env.SOFATV_MEDIA || resolve(import.meta.dirname, '../media')
 mkdirSync(folder, {recursive: true})
 const dev = process.argv.includes('--dev')
 const lan = process.argv.includes('--lan')
@@ -29,5 +30,6 @@ if (dev) {
   app.addHook('onError', async (_, __, error) => console.error(error.message))
 }
 const address = await app.listen({host, port})
+if (process.env.SOFATV_HOME) listenForUpdates(process.env.SOFATV_HOME,app.prepareUpdate)
 const base = serve ? 'https://'+dns : address
 console.log('SofaTV', token ? base+'/join/'+token : base)

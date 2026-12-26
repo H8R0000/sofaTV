@@ -1,6 +1,8 @@
 import test, { type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { request } from 'node:http'
+import { watch } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -36,6 +38,54 @@ async function setup(t: TestContext, lan?:Parameters<typeof createApp>[1]) {
   }
   return {app, dir, connect}
 }
+
+test('update waits for viewers and calls but accepts the library, then blocks new uploads',async t=>{
+  const {app,connect}=await setup(t)
+  const viewer=await connect()
+  const change=async(type:string,enabled:boolean)=>{
+    const snapshot=viewer.next()
+    viewer.send({type,enabled})
+    await snapshot
+  }
+  assert.equal(app.prepareUpdate(),false)
+  await change('voice',true)
+  await change('viewing',false)
+  assert.equal(app.prepareUpdate(),false)
+  await change('voice',false)
+  assert.equal(app.prepareUpdate(),true)
+  const upload=await app.inject({method:'PUT',url:'/video',headers:{...headers,'content-type':'video/mp4'},payload:'data'})
+  assert.equal(upload.statusCode,503)
+})
+
+test('update waits for the entire upload',async t=>{
+  const {app,dir}=await setup(t)
+  const origin=await app.listen({host:'127.0.0.1',port:0})
+  const upload=request(origin+'/video',{method:'PUT',headers:{origin,'content-type':'video/mp4','content-length':'4'}})
+  const watcher=watch(dir)
+  t.after(()=>{watcher.close();upload.destroy()})
+  const response=once(upload,'response')
+  const started=once(watcher,'change',{signal:AbortSignal.timeout(5000)})
+  upload.write('te')
+  await started
+  watcher.close()
+  const ready=app.prepareUpdate()
+  upload.end('st')
+  const [reply]=await response
+  reply.resume()
+  assert.equal(reply.statusCode,201)
+  assert.equal(ready,false)
+  assert.equal(app.prepareUpdate(),true)
+})
+
+test('update waits while qBittorrent is fetching metadata',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'sofatv-download-'))
+  const app=createApp(dir,undefined,undefined,{api:async method=>method==='info'?[]:undefined})
+  t.after(async()=>{await app.close();await rm(dir,{recursive:true,force:true})})
+  const response=await app.inject({method:'POST',url:'/video/downloads/state',headers,
+    payload:{action:'add',magnet:'magnet:?xt=urn:btih:'+'a'.repeat(40)}})
+  assert.equal(response.statusCode,200)
+  assert.equal(app.prepareUpdate(),false)
+})
 
 test('removal previews the whole selection and rechecks rooms before deleting media and history',async t=>{
   const {connect,dir,app}=await setup(t)

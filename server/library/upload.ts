@@ -41,4 +41,5 @@ export function registerUpload(app: FastifyInstance, library: Library, onUpload:
       await rm(temp, {force:true})
     }
   })
+  return ()=>uploading
 }
