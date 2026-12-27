@@ -4,8 +4,9 @@ import type { Snapshot } from '../../../shared/playback.ts'
 import { Splitter } from './Splitter'
 import { Avatar } from '../app/Appearance'
 import { roomPeople, presenceLabel } from './room.ts'
+import { CallButton, type Dial } from './CallInvite'
 
-export function RoomPanel({room,send,people}:{room:Snapshot,send:(message:object)=>void,people:(node:HTMLDivElement|null)=>void}) {
+export function RoomPanel({room,send,people,dial}:{room:Snapshot,send:(message:object)=>void,people:(node:HTMLDivElement|null)=>void,dial:Dial}) {
   const roster=room.presence && roomPeople(room.presence)
   const movie=room.movies.find(m=>m.id===room.current)
   return <aside className="roomPanel">
@@ -19,6 +20,7 @@ export function RoomPanel({room,send,people}:{room:Snapshot,send:(message:object
           <div><strong>{person.name}{person.id===room.profileId && <em>вы</em>}</strong>
             <small>{label}</small>
           </div>
+          <CallButton room={room} person={person} dial={dial}/>
         </div>
       })}
     </section>

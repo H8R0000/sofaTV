@@ -68,10 +68,12 @@
     .navigation:not(.compact) { animation:drawerIn 150ms ease-out }
     @keyframes drawerIn { from { opacity:0; translate:-12px 0 } }
   }
+  :is(.homeVoice,.homeMedia)>:is(button,a),
   .navigation :is(button,a),.libraryMenu :is(button,a),.shelfHeading>button,
   .presencePanel>button,.tools button,.copy .actions button,.playerSettings button {
     transition:background-color var(--feedback),color var(--feedback),scale 90ms ease-out;
   }
+  :is(.homeVoice,.homeMedia)>:is(button:enabled,a):active,
   :is(.navHead,.callBar,.profileBar,.presencePanel,.shelfHeading,.tools,.copy .actions,.playerSettings)>button:enabled:active {
     scale:.97;
   }

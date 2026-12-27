@@ -2,7 +2,8 @@ import { ipcRenderer } from 'electron'
 
 type Source = { name: string, image: string, screen: boolean }
 
-ipcRenderer.once('sources', (_, sources: Source[], audio: boolean) => {
+ipcRenderer.once('sources', (_, sources: Source[], audio: boolean, theme:string) => {
+  document.documentElement.dataset.theme=theme
   const list = document.querySelector('main')!
   const sound = document.querySelector('input')!
   const share = document.querySelector<HTMLButtonElement>('#share')!

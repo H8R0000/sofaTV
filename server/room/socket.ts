@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { applyCommand, type Snapshot } from '../../shared/playback.ts'
+import { changeAmbience } from '../../shared/ambience.ts'
 import { rutubeId } from '../../shared/sources.ts'
 import type { Library } from '../library/library.ts'
 import { Room, type openRooms } from './rooms.ts'
@@ -45,6 +46,9 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       const {self,r}=session
       const {state,members,current,chat,voice}=r
       const snapshot:Snapshot={state,serverNow:Date.now(),names:memberNames(r),
+        ambience:r.ambience,
+        reserved:!!r.invitation,
+        invitation:r.invitation?.from===self || r.invitation?.to===session.profile.id ? r.invitation : null,
         avatars:Array.from(members.keys(),c=>sessions.get(c)!.profile.avatar ?? null),
         profileId:session.profile.id,remoteProfile:!!profileFolder,presence:presence(r,sessions.values(),profiles.saved.values()),
         viewers:members.size,current,movies:library.movies,preparing:r.pending?.token ?? null,members:[...members.values()],chat,voice:[...voice],
@@ -134,18 +138,42 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
         return
       }
       const {current,state}=r
+      if (input.type==='ambience' && 'item' in input) {
+        if (current || r.presenter || !r.watching.has(self)) return
+        const next=changeAmbience(r.ambience,input.item)
+        if (next===r.ambience) return
+        r.ambience=next
+        return broadcast(r)
+      }
       if (input.type==='viewing' && 'enabled' in input && typeof input.enabled==='boolean') {
         if (input.enabled) r.watching.add(self)
         else stopWatching(r,self)
         return broadcast(r)
       }
+      if (input.type==='dismissCall' && 'id' in input) {
+        const call=r.invitation
+        if (!call || call.id!==input.id || (call.from!==self && call.to!==profile.id)) return
+        r.endInvitation()
+        return broadcast(r)
+      }
       if (input.type==='voice' && 'enabled' in input && typeof input.enabled==='boolean') {
+        const deny=(voiceDenied:string)=>socket.send(JSON.stringify({voiceDenied,error:voiceDenied}))
+        const call=r.invitation
+        const elsewhere=Array.from(members).some(([client,id])=>
+          id!==self && voice.has(id) && sessions.get(client)?.profile.id===profile.id)
         if (!input.enabled) r.leaveCall(self)
-        else if (voice.size<2) {
-          const alreadyCalling=Array.from(members).some(([client,id])=>
-            voice.has(id) && sessions.get(client)?.profile.id===profile.id)
-          if (!alreadyCalling) voice.add(self)
-        }
+        else if ('invite' in input) {
+          const to=input.invite
+          if (call || elsewhere || [...voice].some(id=>id!==self) || typeof to!=='string'
+            || to===profile.id || ![...sessions.values()].some(s=>s.r===r && s.profile.id===to))
+            return deny('Сейчас не получится позвонить')
+          r.invite(self,to,()=>broadcast(r))
+        } else if ('accept' in input || call) {
+          if (!call || call.to!==profile.id || !('accept' in input) || input.accept!==call.id)
+            return deny('Вызов уже недоступен')
+          r.endInvitation(true)
+          voice.add(self)
+        } else if (voice.size<2 && !elsewhere) voice.add(self)
         return broadcast(r)
       }
       if (input.type==='signal' && 'target' in input && 'data' in input) {
@@ -234,6 +262,8 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       if (r===lobby) return broadcast()
       members.delete(socket)
       r.leaveCall(self)
+      if (r.invitation?.to===profile.id && ![...sessions.values()].some(s=>s.r===r && s.profile.id===profile.id))
+        r.endInvitation()
       stopWatching(r,self)
       if (!members.size) chat.length=0
       broadcast()

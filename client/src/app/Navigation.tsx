@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Download, Library, MonitorUp, PanelLeftClose, PanelLeftOpen, Settings, Volume2 } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { Download, Library, MonitorUp, PanelLeftClose, PanelLeftOpen, Volume2, Settings } from 'lucide-react'
 import type { Snapshot } from '../../../shared/playback.ts'
-import { Voice, type Signal } from '../room/Voice'
-import { callingElsewhere, canJoinCall } from '../room/room.ts'
+import { Voice, type Signal, type VoiceActions } from '../room/Voice'
 import { Avatar } from './Appearance'
 import { Puppy } from '../puppy/Puppy'
 import { IconButton } from '../ui/IconButton'
@@ -20,20 +19,20 @@ const [emoji,emptyCall]=choices[Math.floor(Math.random()*choices.length)]
 localStorage.setItem('lastEmptyCall',emptyCall)
 
 const links=[
-  {id:'library',title:'Медиатека',icon:Library,path:''},
+  {id:'library',title:'Медиатека',icon:Library,path:'library'},
   {id:'downloads',title:'Загрузки',icon:Download,path:'downloads'},
   {id:'room',title:'Комната',icon:Volume2,path:'room/main'}
 ]
 
 type Props={
+  voice:RefObject<VoiceActions|null>
   tab:string,room:Snapshot,people:HTMLElement|null,stage:HTMLElement|null,
   send:(message:object)=>void,signal:Signal|null
 }
 
-export function Navigation({tab,room,people,stage,send,signal}:Props) {
+export function Navigation({tab,room,people,stage,send,signal,voice}:Props) {
   const [compact,setCompact]=useState(()=>localStorage.getItem('compactMenu')==='1')
   const [mobileOpen,setMobileOpen]=useState(false)
-  const joinButton=useRef<HTMLButtonElement>(null)
   const [roster,setRoster]=useState<HTMLDivElement|null>(null)
   const [small,setSmall]=useState(()=>matchMedia('(max-width: 890px)').matches)
   useEffect(()=>{
@@ -87,14 +86,16 @@ export function Navigation({tab,room,people,stage,send,signal}:Props) {
       <div className="navScroll">
         <nav ref={nav}>{links.map(({id,title,icon:Icon,path})=>
           <a key={id} href={'#/'+path} aria-label={title} aria-current={tab===id?'page':id==='library' && tab==='history'?'location':undefined}
-            title={id==='room' && canJoinCall(room.voice,room.self,false,callingElsewhere(room))?'Комната · Двойной щелчок для входа в звонок':title}
-            onDoubleClick={id==='room'?()=>joinButton.current?.click():undefined}>
+            title={id==='room'?'Комната · Просмотр и голос':title}
+            onClick={event=>{
+              if (id==='room' && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey)
+                voice.current?.enter()
+            }}>
             {id==='room' && room.presenter?<MonitorUp className="sharing" size={19}/>:<Icon size={19}/>}<span>{title}</span>
-            {id==='room' && room.voice.length>0 && <small title="В звонке">{room.voice.length}</small>}
           </a>
         )}</nav>
-        <div className="navVoice" ref={setRoster}>
-          {room.voice.length===0 && <small className="emptyCall" title={collapsed?emptyCall:undefined}>
+        <div className="navVoice" ref={setRoster} role="group" aria-label="Голосовой звонок">
+          {room.voice.length===0 && <small className="emptyCall" title={collapsed?'Голосовой звонок · '+emptyCall:undefined}>
             <span aria-hidden="true">{emoji}</span>
             <span>{emptyCall}</span>
           </small>}
@@ -103,7 +104,7 @@ export function Navigation({tab,room,people,stage,send,signal}:Props) {
           company={room.voice.includes(room.self) && room.voice.length>1 ? 'call' :
             room.presence?.some(p=>p.id!==(room.profileId??room.self) && p.status!=='offline') ? 'pair' : 'alone'}/>
       </div>
-      <Voice room={room} signal={signal} send={send} roster={roster} people={people} stage={stage} joinButton={joinButton}/>
+      <Voice ref={voice} room={room} signal={signal} send={send} roster={roster} people={people} stage={stage}/>
       <div className="profileBar">
         <a className="profile" href="#/settings" aria-label={'Профиль · '+name} title={name}
           aria-current={tab==='settings'?'page':undefined}>

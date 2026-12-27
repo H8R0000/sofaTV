@@ -1,6 +1,55 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall, presenceLabel, roomPeople, catalogTab, sidebarWidth, couchScene, navigationMax } from './room.ts'
+import { sofaPose } from '../app/lake.ts'
+import { owlReaction } from './livingRoom.ts'
+import { dialTargets, pageFor, autoJoin, micMuted, callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall, presenceLabel, roomPeople, catalogTab, sidebarWidth, couchScene, navigationMax } from './room.ts'
+
+test('совушка радуется после полёта попкорна, при уменьшении движения сразу видна поза',()=>{
+  assert.equal(owlReaction('feed',.3)?.happy,false)
+  assert.equal(owlReaction('feed',.9)?.happy,true)
+  assert.equal(owlReaction('pet',.3)?.happy,true)
+  assert.ok(owlReaction('pet',.3)!.hop>0)
+  assert.equal(owlReaction('pet',2),undefined)
+  assert.equal(owlReaction('feed',2),undefined)
+  assert.equal(owlReaction('feed',Infinity)?.hop,0)
+  assert.equal(owlReaction('feed',Infinity)?.happy,true)
+})
+
+test('приветствие только при появлении второго зрителя, затем сближение в звонке',()=>{
+  assert.ok(sofaPose('solo','pair',.5).wave>0)
+  assert.ok(sofaPose('solo','pair',.5).jump>0)
+  assert.equal(sofaPose('pair','pair',.5).wave,0)
+  assert.equal(sofaPose('solo','pair',2).wave,0)
+  assert.equal(sofaPose('pair','call',0).close,0)
+  assert.equal(sofaPose('pair','call',1).close,1)
+  assert.equal(sofaPose('call','pair',0).close,1)
+  assert.equal(sofaPose('call','pair',1).close,0)
+  assert.equal(sofaPose('solo','call',.5).heart,0)
+  assert.equal(sofaPose('solo','call',3).heart,1)
+  for (const scene of ['solo','pair','call'] as const) {
+    assert.deepEqual(sofaPose('solo',scene,Infinity),sofaPose(scene,scene,0))
+  }
+})
+
+test('главная и логотип ведут в комнату, каталог и история открываются отдельно',()=>{
+  for (const hash of ['', '#/', '#/room/main', '#/old']) assert.equal(pageFor(hash),'room')
+  for (const tab of ['library','downloads','history','settings']) assert.equal(pageFor('#/'+tab),tab)
+})
+
+test('на главной можно вызвать только доступный профиль, а к разговору присоединяются без вызова',()=>{
+  const me={id:'a',name:'А',status:'room' as const}
+  const friend={id:'b',name:'Б',status:'library' as const}
+  const profile={id:'c',name:'В',status:'offline' as const}
+  const room={voice:[] as string[],self:'tab',profileId:'a',presence:[me,friend,profile],invitation:null}
+  assert.deepEqual(dialTargets(room),[friend])
+  assert.deepEqual(dialTargets({...room,voice:['tab']}),[friend])
+  assert.deepEqual(dialTargets({...room,voice:['other']}),[])
+  assert.deepEqual(dialTargets({...room,reserved:true}),[])
+  assert.deepEqual(dialTargets({...room,invitation:undefined}),[])
+  assert.deepEqual(dialTargets({...room,presence:[me,profile]}),[])
+  const extra={...profile,status:'online' as const}
+  assert.deepEqual(dialTargets({...room,presence:[me,friend,extra]}),[friend,extra])
+})
 
 test('диван показывает профили в сети, совместный звонок и просмотр',()=>{
   const first={id:'a',name:'А',status:'call' as const,callId:'1'}
@@ -13,6 +62,16 @@ test('диван показывает профили в сети, совмест
   assert.equal(couchScene([{...first,watching:true}]),'soloSleep')
 })
 
+test('в гостиной видны только зрители комнаты, даже если статус занят звонком',()=>{
+  const me={id:'a',name:'А',status:'call' as const,callId:'1',inRoom:true}
+  const friend={id:'b',name:'Б',status:'call' as const,callId:'2'}
+  assert.equal(couchScene([me,friend],'room'),'solo')
+  assert.equal(couchScene([me,{...friend,inRoom:true}],'room'),'call')
+  assert.equal(couchScene([me,{...friend,inRoom:true,status:'away',callId:undefined}],'room'),'pair')
+  assert.equal(couchScene([{...me,status:'room'},{...friend,status:'room',callId:undefined}],'room'),'pair')
+  assert.equal(couchScene([],'room'),'solo')
+})
+
 test('catalog and room share the responsive sidebar width and the saved override',()=>{
   assert.equal(sidebarWidth(1400,0),322)
   assert.equal(sidebarWidth(1400,420),420)
@@ -22,11 +81,10 @@ test('catalog and room share the responsive sidebar width and the saved override
   assert.equal(sidebarWidth(1000,0,true),260)
 })
 
-test('empty room uses the main library and remote playback leaves other tabs intact',()=>{
-  assert.equal(catalogTab('room',false,false),'library')
-  assert.equal(catalogTab('room',true,false),null)
-  assert.equal(catalogTab('room',false,true),null)
-  for (const tab of ['library','history','downloads']) assert.equal(catalogTab(tab,true,true),tab)
+test('empty room has its own stage and remote playback leaves other tabs intact',()=>{
+  assert.equal(catalogTab('room'),null)
+  assert.equal(catalogTab('settings'),null)
+  for (const tab of ['library','history','downloads']) assert.equal(catalogTab(tab),tab)
 })
 
 test('room lists only online profiles once, keeping the call connection for its controls',()=>{
@@ -45,6 +103,15 @@ test('only active playback shows the movie and calls can overlap playback',()=>{
   assert.equal(presenceLabel('watching',true,'Луна'),'Смотрит «Луна»')
   assert.equal(presenceLabel('call',true,'Луна'),'В звонке · Смотрит «Луна»')
   assert.equal(presenceLabel('call',false,'Луна'),'В звонке')
+})
+
+test('room click respects explicit hangup, pending calls and microphone preference',()=>{
+  assert.equal(micMuted(null),true)
+  assert.equal(micMuted('0'),true)
+  assert.equal(micMuted('1'),false)
+  assert.equal(autoJoin(false,false),true)
+  assert.equal(autoJoin(true,false),false)
+  assert.equal(autoJoin(false,true),false)
 })
 
 test('room shortcut and join button only allow a fresh call entry',()=>{

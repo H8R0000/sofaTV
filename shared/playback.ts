@@ -1,3 +1,5 @@
+import type { Ambience } from './ambience.ts'
+
 export type Playback = {
   playing: boolean
   position: number
@@ -13,10 +15,13 @@ export type SubtitleCode=string
 export type Conversion = { percent:number, completed:number, remaining?:number, average?:number }
 export type Movie = { id: string, title: string, progress?: Progress, rutube?: string, saved?: boolean, poster?:string, bytes?:number, modified?:number, subtitles?:SubtitleCode[], stream?:boolean, pending?:boolean, stage?:string, problem?:string, conversion?:Conversion, priority?:boolean }
 export type Presence = {
-  id:string, name:string, avatar?:number, watching?:boolean, callId?:string
+  id:string, name:string, avatar?:number, inRoom?:boolean, watching?:boolean, callId?:string
   status:'offline'|'away'|'online'|'library'|'room'|'watching'|'call'|'sharing'
 }
 export type Snapshot = {
+  ambience?:Ambience
+  invitation?:{id:string,from:string,to:string}|null
+  reserved?:boolean
   presence?:Presence[]
   profileId?:string
   remoteProfile?:boolean

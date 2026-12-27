@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
 import { Avatar } from '../app/Appearance'
 import { IconButton } from '../ui/IconButton'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { MonitorUp, MonitorOff, ArrowLeft, Expand } from 'lucide-react'
 import { MiniButton } from '../player/MiniButton'
 import { FullscreenButton } from '../player/FullscreenButton'
@@ -12,9 +12,13 @@ import { screenChannels, type ScreenChannels } from './screen.ts'
 import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff, Volume2 } from 'lucide-react'
 import { cameraLink } from './camera.ts'
 import type { Snapshot } from '../../../shared/playback.ts'
-import { callAction, callPing, signalBars, canJoinCall, roomPeople, callingElsewhere } from './room.ts'
+import { callAction, callPing, signalBars, canJoinCall, roomPeople, callingElsewhere, micMuted, autoJoin } from './room.ts'
+import { CallNotice, HomeVoice } from './CallInvite'
 
 export type Signal = {type:'signal',from:string,data:RTCSessionDescriptionInit}
+export type VoiceActions={enter:()=>void,dial:(target:string)=>void,denied:(reason:string)=>void}
+const micKey='sofaTV.micEnabled'
+const leftKey='sofaTV.leftVoice'
 
 function Camera({stream,self,back}:{stream:MediaStream,self:boolean,back?:()=>void}) {
   const ref=useRef<HTMLVideoElement>(null)
@@ -79,8 +83,8 @@ function useLeaving(room:Snapshot) {
   return leaving.filter(person=>!room.voice.includes(person.id))
 }
 
-export function Voice({room,signal,send,roster,people,stage,joinButton}:{
-  joinButton:Ref<HTMLButtonElement>
+export function Voice({room,signal,send,roster,people,stage,ref}:{
+  ref:Ref<VoiceActions>
   stage:HTMLElement|null
   room:Snapshot,signal:Signal|null,send:(m:object)=>void,roster:HTMLElement|null,people:HTMLElement|null
 }) {
@@ -88,7 +92,8 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
   const [remote,setRemote]=useState<MediaStream|null>(null)
   const [busy,setBusy]=useState(false)
   const [connected,setConnected]=useState(false)
-  const [muted,setMuted]=useState(false)
+  const [muted,setMuted]=useState(()=>micMuted(localStorage.getItem(micKey)))
+  const pending=useRef(false)
   const [ping,setPing]=useState<number|null>(null)
   const [volume,setVolume]=useState(1)
   const [error,setError]=useState('')
@@ -119,8 +124,23 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
   const caller=room.voice[0]===room.self
   const elsewhere=callingElsewhere(room)
   const action=callAction(room.voice.length,elsewhere)
-  const available=useRef(false)
-  available.current=!action.disabled
+  const latest=useRef(room)
+  latest.current=room
+  function dial(invite:string) {
+    if (room.reserved) return
+    if (joined) send({type:'voice',enabled:true,invite})
+    else void join({invite})
+  }
+  useImperativeHandle(ref,()=>({
+    enter() {
+      if (autoJoin(sessionStorage.getItem(leftKey)==='1',!!room.reserved)) void join()
+    },
+    dial,
+    denied(reason) {
+      if (!joined) setMic(null)
+      setError(reason)
+    }
+  }))
 
   useEffect(()=>{alive.current=true;return ()=>{alive.current=false}},[])
   useEffect(()=>()=>{
@@ -133,6 +153,10 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
     send({type:'voice',enabled:false})
     setMic(null)
     setError(reason)
+  }
+  function hangUp() {
+    sessionStorage.setItem(leftKey,'1')
+    leave()
   }
   async function toggleCamera() {
     const active=link.current
@@ -162,27 +186,34 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
       if (link.current===active) setRequesting(false)
     }
   }
-  async function join() {
+  async function join(request:{invite?:string,accept?:string}={}) {
+    if (pending.current || mic || !canJoinCall(room.voice,room.self,busy,elsewhere)) return
+    if (room.reserved && !request.accept) return
     if (!navigator.mediaDevices?.getUserMedia) return setError('Для звонка нужен HTTPS')
+    pending.current=true
     setBusy(true)
     setError('')
-    const ctx=new AudioContext()
+    let ctx:AudioContext|undefined
     try {
+      ctx=new AudioContext()
       const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})
-      if (!alive.current || !available.current) {
+      const current=latest.current
+      if (!alive.current || !canJoinCall(current.voice,current.self,false,callingElsewhere(current)) ||
+        (request.accept ? current.invitation?.id!==request.accept : current.reserved)) {
         stream.getTracks().forEach(t=>t.stop())
         void ctx.close()
         return
       }
       context.current=ctx
       stream.getAudioTracks()[0].onended=()=>leave('Микрофон отключён')
-      setMic(stream)
       stream.getAudioTracks()[0].enabled=!muted
-      send({type:'voice',enabled:true})
+      setMic(stream)
+      sessionStorage.removeItem(leftKey)
+      send({type:'voice',enabled:true,...request})
     } catch {
-      void ctx.close()
+      void ctx?.close()
       setError('Нет доступа к микрофону')
-    } finally {setBusy(false)}
+    } finally {pending.current=false;setBusy(false)}
   }
   useEffect(()=>{
     if (wasJoined.current && !joined) setMic(null)
@@ -335,11 +366,15 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
   const status=bars?'Пинг до собеседника · '+ping+' мс':connected?'На связи':other?'Соединение':'В звонке один участник'
   return <>
     <audio ref={audio}/>
+    {room.invitation && createPortal(<CallNotice key={room.invitation.id} room={room} call={room.invitation}
+      busy={busy} accept={accept=>void join({accept})} dismiss={id=>send({type:'dismissCall',id})}/>,layout ?? document.body)}
     {layout && focus && (focus===camera || focus===partnerCamera) &&
       createPortal(<Camera stream={focus} self={focus===camera} back={()=>setFocus(null)}/>,layout)}
     {stage && room.presenter && createPortal(<ScreenPlayer key={room.presenter}
       name={room.names[room.members.indexOf(room.presenter)]} local={local} joined={joined}
       stream={local?screen.capture:joined?incoming:null} stop={screen.stop}/>,stage)}
+    {stage && !room.presenter && (joined || !room.reserved) && createPortal(
+      <HomeVoice room={room} busy={busy || Boolean(mic)!==joined} join={()=>void join()} hangUp={hangUp} dial={dial}/>,stage)}
     {roster && createPortal(members('menu'),roster)}
     {people && createPortal(members('room'),people)}
     <div className="voice">
@@ -351,12 +386,13 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
             </span>
             {ping} мс
           </>}
-        </span> : <button ref={joinButton} className="joinCall" title={action.label}
-          aria-label={action.label} disabled={!canJoinCall(room.voice,room.self,busy,elsewhere)} onClick={join}>
+        </span> : <button className="joinCall" title={action.label}
+          aria-label={action.label} disabled={room.reserved || !canJoinCall(room.voice,room.self,busy,elsewhere)} onClick={()=>void join()}>
           <Phone size={16}/><span>{busy?'Подключение…':action.label}</span>
         </button>}
         <IconButton label={micLabel} aria-pressed={!muted} disabled={busy} onClick={()=>{
           if(mic) mic.getAudioTracks()[0].enabled=muted
+          localStorage.setItem(micKey,muted?'1':'0')
           setMuted(!muted)
         }}>
           <Mic size={18} aria-hidden="true" color={muted?'var(--danger)':'currentColor'}>
@@ -371,7 +407,7 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
               disabled={screen.busy || (!!room.presenter && !local)} onClick={local?screen.stop:screen.start}>
               {local?<MonitorOff size={18}/>:<MonitorUp size={18}/>}
             </IconButton>}
-          <IconButton className="hangUp" label="Выйти из звонка" onClick={()=>leave()}>
+          <IconButton className="hangUp" label="Выйти из звонка" onClick={hangUp}>
             <PhoneOff size={18}/>
           </IconButton>
         </>}

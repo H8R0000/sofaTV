@@ -126,7 +126,7 @@ async function start() {
     // Первая тема приходит при загрузке страницы, до назначения currentViewer.
     contents.ipc.on('viewer-theme',(event,theme)=>{
       if (event.senderFrame!==contents.mainFrame || URL.parse(contents.getURL())?.origin!==origin) return
-      if (typeof theme==='string' && ['classic','blueberry','lagoon','mandarin','sakura'].includes(theme)) themes.set(viewer,theme)
+      if (typeof theme==='string' && ['classic','blueberry','aurora','lagoon','mandarin','sakura'].includes(theme)) themes.set(viewer,theme)
     })
     contents.ipc.on('open-settings',event=>{
       if (fromViewer(event)) void media.settings(viewer,true)

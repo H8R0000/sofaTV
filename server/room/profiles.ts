@@ -53,10 +53,12 @@ export function presence(room:Room,sessions:Iterable<Session>,saved:Iterable<Pro
   for (const profile of saved) people.set(profile.id,{...profile,status:'offline'})
   for (const session of sessions) {
     const {profile}=session
-    const watching=session.r===room && room.watching.has(session.self) && !!room.current && room.state.playing
+    const inRoom=session.r===room && room.watching.has(session.self)
+    const watching=inRoom && !!room.current && room.state.playing
     const status=activity(session,room,watching)
     const person=people.get(profile.id) ?? {...profile,status}
     if (priority.indexOf(person.status)<priority.indexOf(status)) person.status=status
+    if (inRoom) person.inRoom=true
     if (watching) person.watching=true
     if (status==='sharing' || (status==='call' && !person.callId)) person.callId=session.self
     people.set(profile.id,person)

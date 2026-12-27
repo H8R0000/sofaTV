@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { X, Upload, Bookmark, Link2 } from 'lucide-react'
+import { Upload, Bookmark, Link2 } from 'lucide-react'
 import { useRoom } from '../room/useRoom'
 import { rutubeId, origin } from '../../../shared/sources.ts'
 import { RutubePlayer } from '../player/RutubePlayer'
 import { Player } from '../player/Player'
+import { MovieStage } from '../player/MovieStage'
+import { EmptyRoom } from '../room/EmptyRoom'
 import { Dashboard } from '../library/Dashboard'
-import { catalogTab } from '../room/room.ts'
+import { catalogTab, pageFor } from '../room/room.ts'
 import { useUpload } from '../library/useUpload'
 import { Dialog } from '../ui/Dialog'
 import { RoomPanel } from '../room/RoomPanel'
+import type { VoiceActions } from '../room/Voice'
 import { Splitter } from '../room/Splitter'
 import { Navigation } from './Navigation'
 import { PresencePanel } from './PresencePanel'
@@ -16,9 +19,7 @@ import { Appearance } from './Appearance'
 import './app.css'
 
 function page() {
-  const hash=location.hash.slice(2)
-  if (hash.startsWith('room/')) return 'room'
-  return ['settings','downloads','history'].includes(hash) ? hash : 'library'
+  return pageFor(location.hash)
 }
 
 export function App() {
@@ -40,7 +41,9 @@ export function App() {
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
   const [error, setError] = useState('')
-  const {room, signal, socket, send} = useRoom(setError,tab==='library')
+  const voice=useRef<VoiceActions>(null)
+  const {room, signal, socket, send} = useRoom(setError,tab==='library',reason=>voice.current?.denied(reason))
+  const dial=(target:string)=>voice.current?.dial(target)
   useEffect(()=>{
     if (room) send({type:'viewing',enabled:watching})
   },[watching,room?.self])
@@ -61,7 +64,6 @@ export function App() {
   }
 
   const selected = room?.movies.find(movie => movie.id === room.current)
-  const closeMovie=<button onClick={()=>select(null)} title="Завершить просмотр для всех"><X size={18}/>Закрыть фильм</button>
   useEffect(()=>{
     if (((!selected && !room?.presenter) || !watching) && document.fullscreenElement?.matches('.roomLayout')) {
       void document.exitFullscreen().catch(()=>{})
@@ -95,46 +97,48 @@ export function App() {
   </form>
   if (!room) return <main><p>{error || 'Подключаемся…'}</p></main>
   const me=room.members.indexOf(room.self)
-  const section=catalogTab(tab,!!selected,!!room.presenter)
+  const section=catalogTab(tab)
+  const openLink=()=>{setError('');setLinking(true)}
   const catalog=section && <Dashboard room={room} tab={section} revision={revision} upload={addButton}
     prioritize={id=>send({type:'prioritize',id})}
     select={select} progress={progress}
-    link={()=>{setError('');setLinking(true)}}
+    link={openLink}
     refresh={()=>{send({type:'refresh'});setRevision(n=>n+1)}}/>
   return <main className="landing dashboard" onDragOver={e => e.preventDefault()} onDrop={e => {e.preventDefault(); upload(e.dataTransfer.files[0])}}>
     <input ref={picker} hidden type="file" accept=".mp4,.mkv" onChange={e => {
       upload(e.target.files?.[0])
       e.target.value = ''
     }}/>
-    <Navigation room={room} tab={tab} people={people} stage={stage} send={send} signal={signal}/>
+    <Navigation voice={voice} room={room} tab={tab} people={people} stage={stage} send={send} signal={signal}/>
     <div className="workspace" ref={workspace}>
     {error && !linking && <p role="alert">{error}</p>}
     {tab==='settings' ? <Appearance send={send} currentName={room.names[me]} currentAvatar={room.avatars?.[me]}
       remote={room.remoteProfile ?? (!!room.profileId && room.profileId!==room.self)}/>
       : !watching ? catalog
       : <div className="roomLayout">
-        <RoomPanel room={room} send={send} people={setPeople}/>
+        <RoomPanel room={room} send={send} people={setPeople} dial={dial}/>
         <Splitter pane="sidebar"/>
-        {room.presenter ? <section key="live" className="stage" ref={setStage}/> : !selected ? catalog : <section className="stage">
+        {room.presenter ? <section key="live" className="stage" ref={setStage}/>
+        : !selected ? <EmptyRoom room={room} send={send} link={openLink} progress={progress} voicePanel={setStage}/>
+        : <MovieStage key={selected.id} close={()=>select(null)}>
         {selected.rutube ?
-        <RutubePlayer key={selected.id} videoId={selected.rutube} state={room.state}
+        <RutubePlayer videoId={selected.rutube} state={room.state}
           send={cmd => send({...cmd,id:selected.id})}>
           <button disabled={selected.saved} onClick={() => {
             setError('')
             send({type:'save',id:selected.id})
           }}><Bookmark size={18}/>{selected.saved ? 'В медиатеке' : 'Сохранить в медиатеку'}</button>
           <a target="_blank" rel="noopener" href={origin + '/video/' + selected.rutube + '/'}>Открыть на RUTUBE ↗</a>
-          {closeMovie}
         </RutubePlayer>
-        : <Player key={selected.id} movie={selected} volumeRef={volume} state={room.state} preparing={room.preparing}
-          send={cmd => send({...cmd,id:selected.id})}>{closeMovie}</Player>}
-        </section>}
+        : <Player movie={selected} volumeRef={volume} state={room.state} preparing={room.preparing}
+          send={cmd => send({...cmd,id:selected.id})}/>}
+        </MovieStage>}
       </div>}
     {linking && <Dialog title="Открыть ссылку RUTUBE" close={()=>{setLinking(false);setError('')}}>
       {linkForm}
       {error && <p role="alert">{error}</p>}
     </Dialog>}
     </div>
-    {!watching && room.presence && <PresencePanel room={room} library={tab==='library'}/>}
+    {!watching && room.presence && <PresencePanel room={room} library={tab==='library'} dial={dial}/>}
   </main>
 }

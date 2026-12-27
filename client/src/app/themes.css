@@ -35,7 +35,7 @@
 .petChoices button:is(:hover,[aria-pressed=true]) .avatar { outline:2px solid var(--accent); outline-offset:3px }
 .petChoices svg { position:absolute; bottom:-2px; right:-2px; padding:3px; width:21px; height:21px;
   border-radius:50%; background:var(--accent); color:var(--ink); stroke-width:3; border:2px solid var(--base) }
-.themeChoices { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px }
+.themeChoices { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px }
 .themeChoices button { display:grid; gap:0; background:var(--fill); border:1px solid var(--line); padding:0; overflow:hidden; font-weight:500 }
 .themeChoices button:hover { border-color:var(--muted) }
 .themeChoices button[aria-pressed=true] { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) }
@@ -44,13 +44,34 @@
 .themeSample { height:64px; position:relative; background:linear-gradient(to right,var(--side) 22%,var(--base) 22%) }
 .themeSample::before { content:''; position:absolute; inset:12% 7% 38% 29%; background:linear-gradient(115deg,var(--raise),var(--active)); border-radius:2px }
 .themeSample::after { content:''; position:absolute; inset:72% 45% 13% 29%; border-radius:2px; background:var(--accent) }
+.themeSample[data-theme=aurora]::before {
+  background:radial-gradient(ellipse 75% 95% at 20% 5%,transparent 40%,#8657ee 59%,#bdadff 62%,transparent 72%),
+    radial-gradient(ellipse 90% 90% at 93% 95%,transparent 45%,#88dfff 51%,#487aff 56%,transparent 80%),var(--air)
+}
+.themeSample[data-theme=aurora]::after,
+:root[data-theme=aurora] .brand::before,
+:root[data-theme=aurora] :is(.homeJoin,.primary,.upload) { background-image:var(--aurora) }
+:root[data-theme=aurora] :is(.homeJoin,.primary,.upload):enabled:hover { filter:brightness(1.09); background-image:var(--aurora) }
+:root[data-theme=aurora] .navigation nav [aria-current] {
+  background:linear-gradient(100deg,#a488ff33,#648fff1c)
+}
+:root[data-theme=aurora] .stage.emptyRoom {
+  background:radial-gradient(ellipse 48% 52% at 30% 42%,#774aea30,transparent),
+    radial-gradient(ellipse 49% 54% at 72% 45%,#307bfa2e,transparent),var(--base)
+}
+@container (max-width:625px) {
+  .themeChoices { grid-template-columns:repeat(3,minmax(0,1fr)) }
+}
 @container (max-width:580px) {
   .petChoices { grid-template-columns:repeat(4,minmax(0,56px)); max-width:340px; gap:18px }
-  .themeChoices { grid-template-columns:repeat(auto-fit,minmax(min(114px,100%),1fr)) }
   .identity { padding:18px; gap:16px }
   .identity .avatar { width:56px; height:56px }
 }
 @container (max-width:340px) {
+  .themeChoices { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .editName { grid-template-columns:1fr }
   .editName button { width:100%; justify-content:center }
+}
+@container (max-width:210px) {
+  .themeChoices { grid-template-columns:1fr }
 }

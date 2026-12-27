@@ -11,7 +11,7 @@ function browserId() {
   return id
 }
 
-export function useRoom(setError: (message: string) => void,library:boolean) {
+export function useRoom(setError: (message: string) => void,library:boolean,voiceDenied:(reason:string)=>void) {
   const socket = useRef<WebSocket | null>(null)
   const [room, setRoom] = useState<Snapshot | null>(null)
   const [signal,setSignal]=useState<Signal|null>(null)
@@ -50,7 +50,8 @@ export function useRoom(setError: (message: string) => void,library:boolean) {
         ws.send(JSON.stringify({type:'name',name:name ?? '',avatar:savedAvatar()}))
       }
       ws.onmessage = event => {
-        const next: Snapshot | {error:string} | Signal = JSON.parse(event.data)
+        const next: Snapshot | {error:string,voiceDenied?:string} | Signal = JSON.parse(event.data)
+        if ('voiceDenied' in next && next.voiceDenied) return voiceDenied(next.voiceDenied)
         if ('error' in next) return setError(next.error)
         if ('type' in next) return setSignal(next)
         if (!next.voice?.includes(next.self) || next.voice.length<2) setSignal(null)

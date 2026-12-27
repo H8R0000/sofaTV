@@ -16,8 +16,45 @@ header>.brand { margin-right:auto }
 .roomLayout:has(.dragging) { user-select:none }
 .roomLayout:has(.dragging) iframe { pointer-events:none }
 .stage { grid-area:1/1; min-width:0; container-type:inline-size }
-.roomLayout>.shelf { grid-area:1/1; min-width:0; order:-1 }
-.workspace .roomLayout:has(>.shelf) { background:transparent; padding:0 }
+.stage.emptyRoom {
+  order:-1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  padding:clamp(20px,4vh,48px) 8px; text-align:center;
+  background:radial-gradient(ellipse 65% 58% at 50% 40%,var(--air),transparent),var(--base);
+}
+.livingRoom { position:relative; flex:none; width:min(96%,832px,98dvh); margin-bottom:20px }
+.livingRoom canvas { display:block; width:100%; height:auto; image-rendering:pixelated }
+.livingRoom button { position:absolute; padding:0; background:none }
+.livingRoom button:focus-visible { z-index:1; outline-color:#c4c6ff }
+.livingRoom button:is(:hover,:focus-visible)::after {
+  content:""; position:absolute; top:5%; right:6%; width:4px; height:4px;
+  background:#fffadc; box-shadow:0 -4px #ffe4a3,0 4px #ffe4a3,-4px 0 #ffe4a3,4px 0 #ffe4a3,0 0 12px 5px #ffbd5799;
+  pointer-events:none
+}
+.homeVoice,.homeMedia { display:flex; width:min(100%,404px); gap:12px; align-items:center; justify-content:center }
+.homeVoice>button,.homeMedia>* { flex:1; max-width:196px; justify-content:center; padding:10px 8px }
+.homeVoice>button { min-height:48px; font-size:16px }
+.homeVoice .homeJoin { background:var(--accent); color:var(--ink) }
+.homeVoice .homeJoin:enabled:hover { background:color-mix(in srgb,var(--accent) 90%,var(--text)) }
+.homeDial { --tone:var(--online) }
+.homeLeave { --tone:var(--danger) }
+.homeVoice :is(.homeDial,.homeLeave) {
+  color:var(--tone); background:color-mix(in srgb,var(--tone) 12%,var(--base));
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--tone) 32%,transparent)
+}
+.homeVoice :is(.homeDial,.homeLeave):enabled:hover { background:color-mix(in srgb,var(--tone) 21%,var(--base)) }
+.homeVoice .homeDial:disabled { --tone:var(--muted) }
+.homeMedia { margin-top:10px }
+.homeMedia>* { color:var(--muted); font-weight:500; min-height:40px }
+.homeMedia>*:hover { color:var(--text) }
+@container (max-width:370px) {
+  .homeVoice,.homeMedia { flex-direction:column; gap:6px; width:min(100%,252px) }
+  .homeVoice>button,.homeMedia>* { width:100%; max-width:none; flex:none }
+  .homeVoice>button { min-height:44px; font-size:15px }
+  .homeMedia { gap:0 }
+}
+@media(max-width:980px) {
+  .livingRoom { width:min(100%,624px,80dvh) }
+}
 .roomPanel { grid-area:1/3; min-width:0; position:sticky; z-index:3; top:0; height:max(466px,100dvh); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) 1px var(--chat,226px) }
 .peopleCard,.chatCard { padding:14px; min-width:0; min-height:0; background:var(--fill); border:1px solid var(--line); border-radius:3px }
 .peopleCard { overflow:auto; container-type:size }
@@ -37,7 +74,7 @@ header>.brand { margin-right:auto }
 .cameraTile { display:block; position:relative; width:100%; padding:0; border-radius:0 }
 .cameraTile svg { position:absolute; right:6px; bottom:6px; padding:4px; width:26px; height:26px; color:white; background:#0009; border-radius:4px }
 .cameraTile[aria-pressed=true] svg { background:var(--accent); color:var(--base) }
-.roomLayout:has(>.cameraStage)>:is(.stage:not(.cameraStage),.shelf) { display:none !important }
+.roomLayout:has(>.cameraStage)>.stage:not(.cameraStage) { display:none !important }
 .cameraStage .screen .camera { max-height:none; height:0; aspect-ratio:auto; margin:0; background:black }
 .roomPanel h2 { display:flex; align-items:center; gap:9px }
 .roomPanel h2 { font-size:17px; margin-bottom:14px }
@@ -110,3 +147,15 @@ header>.brand { margin-right:auto }
 .voice .share[aria-pressed=true] { color:var(--online); background:color-mix(in srgb,var(--online) 16%,transparent) }
 .voice .share[aria-pressed=true]:hover { background:color-mix(in srgb,var(--online) 26%,transparent) }
 .voice small { margin:6px; color:var(--danger) }
+.presenceRow .dial { margin-left:auto; padding:9px; color:var(--online); flex:none }
+.callNotice {
+  position:fixed; z-index:40; top:16px; left:50%; translate:-50% 0; width:min(340px,96vw);
+  display:flex; flex-wrap:wrap; gap:8px; padding:14px; border-radius:5px;
+  background:var(--raise); color:var(--text); box-shadow:0 10px 40px #0006; border:1px solid var(--line)
+}
+.callNotice>div { display:grid; grid-template-columns:auto minmax(0,1fr); column-gap:12px; width:100%; margin-bottom:5px }
+.callNotice .avatar { width:42px; height:42px; grid-row:1/3 }
+.callNotice strong { text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+.callNotice button { flex:1; justify-content:center; background:var(--line); color:var(--danger); padding-inline:6px }
+.callNotice button:hover { background:var(--active) }
+.callNotice .answer { color:var(--online) }

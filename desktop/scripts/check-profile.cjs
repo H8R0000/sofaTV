@@ -195,7 +195,7 @@ app.whenReady().then(async () => {
   await waitFor(()=>popup.isFocused())
   viewer.focus()
   await waitFor(()=>popup.isDestroyed())
-  for (const theme of ['blueberry','classic','lagoon','mandarin','sakura']) {
+  for (const theme of ['blueberry','classic','aurora','lagoon','mandarin','sakura']) {
     const compact=theme==='sakura'
     await run(`document.documentElement.dataset.theme='${theme}'`)
     if (compact) await run('document.querySelector(".navHead button").click()')

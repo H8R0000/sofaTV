@@ -1,12 +1,14 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { initial, type Snapshot } from '../../shared/playback.ts'
+import { initialAmbience } from '../../shared/ambience.ts'
 
 export class Room {
   id:string
   name:string
   current:string|null=null
   state=initial
+  ambience=initialAmbience
   members=new Map<object,string>()
   watching=new Set<string>()
   pending:{token:string, waiting:Set<string>, timer:NodeJS.Timeout}|null=null
@@ -15,8 +17,27 @@ export class Room {
     this.pending=null
   }
   voice=new Set<string>()
+  invitation:NonNullable<Snapshot['invitation']>|null=null
+  private ringTimer?:NodeJS.Timeout
+  private temporaryCaller=false
+  invite(from:string,to:string,expired:()=>void) {
+    this.temporaryCaller=!this.voice.has(from)
+    this.voice.add(from)
+    this.invitation={id:crypto.randomUUID(),from,to}
+    this.ringTimer=setTimeout(()=>{
+      this.endInvitation()
+      expired()
+    },30000).unref()
+  }
+  endInvitation(accepted=false) {
+    const call=this.invitation
+    clearTimeout(this.ringTimer)
+    this.invitation=null
+    if (call && this.temporaryCaller && !accepted) this.leaveCall(call.from)
+  }
   presenter:string|null=null
   leaveCall(self:string) {
+    if (this.invitation?.from===self) this.endInvitation(true)
     this.voice.delete(self)
     if (this.presenter===self) this.presenter=null
   }

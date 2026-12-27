@@ -16,7 +16,7 @@
 | [`src/windows/`](../../desktop/src/windows/) | Выбор сервера в `launcher/`, доступ к устройствам в `devices/`, источник показа в `picker/`, обновления в `updates/`. У каждого окна свои `index.html` и `preload.cts` |
 | [`src/installer/`](../../desktop/src/installer/) | Окно мастера WPF и его тесты |
 | [`client/src/app/lake.ts`](../../client/src/app/lake.ts) | Общая сцена озера для медиатеки, окна подключения и мастера. При сборке Desktop скрипт `copy-assets.mjs` компилирует её в `dist/assets/lake.js` |
-| [`client/src/app/palette.css`](../../client/src/app/palette.css) | Палитры Web и настроек Desktop. Сборка копирует CSS в `dist/assets/`. Кинозал передаёт только имя темы, окно настроек использует локальные стили. |
+| [`client/src/app/palette.css`](../../client/src/app/palette.css) | Палитры Web и Desktop. Сборка копирует CSS в `dist/assets/`. Кинозал передаёт только имя темы. Настройки и окно выбора источника показа используют локальные стили. |
 | [`scripts/`](../../desktop/scripts/) | Копирование ресурсов, сборка мастера, интеграция NSIS, конфигурация electron-builder и проверка архива приложения |
 | `dist/`, `release/` | Собранное приложение и установщики. Оба каталога генерируются локально |
 

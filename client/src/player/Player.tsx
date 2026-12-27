@@ -27,7 +27,7 @@ function time(value: number) {
 
 type Controls = {preparing:string|null,state: Playback, send: (cmd: Command | BufferCommand) => void, volumeRef: {current: number}}
 
-export function Player({movie,children,...controls}:Controls & {movie:Movie,children:ReactNode}) {
+export function Player({movie,...controls}:Controls & {movie:Movie}) {
   const remote='/video/'+movie.id
   const [copy,setCopy]=useState('')
   const [subtitle,setSubtitle]=useState<SubtitleCode|''>('')
@@ -65,7 +65,6 @@ export function Player({movie,children,...controls}:Controls & {movie:Movie,chil
           e.target.value=''
         }}/>
       </>}
-      {children}
   </Screen>
 }
 

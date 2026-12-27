@@ -60,7 +60,7 @@ export function setupMedia(session: Session, file: string, settings:Preferences,
     prompting = true
     let selection: Streams | null = null
     try {
-      const result = await chooseSource(viewer, request.audioRequested)
+      const result = await chooseSource(viewer, request.audioRequested, actions.theme(viewer))
       if (active === viewer && request.frame === viewer.webContents.mainFrame) selection = result
     } catch {
       if (active === viewer) dialog.showErrorBox('SofaTV', 'Не удалось получить список окон и экранов.')
@@ -139,7 +139,7 @@ async function deviceDialog(parent: BrowserWindow, origin: string, approved: Dev
   }
 }
 
-async function chooseSource(parent: BrowserWindow, audio: boolean): Promise<Streams | null> {
+async function chooseSource(parent: BrowserWindow, audio: boolean, theme:string): Promise<Streams | null> {
   const sources = await desktopCapturer.getSources({
     types: ['screen', 'window'], thumbnailSize: { width: 240, height: 135 }
   })
@@ -167,7 +167,7 @@ async function chooseSource(parent: BrowserWindow, audio: boolean): Promise<Stre
     await picker.loadFile(join(import.meta.dirname, '../windows/picker/index.html'))
     contents.send('sources', sources.map(source => ({
       name: source.name, image: source.thumbnail.toDataURL(), screen: source.id.startsWith('screen:')
-    })), audio)
+    })), audio, theme)
     picker.show()
   } catch (error) {
     if (!picker.isDestroyed()) picker.destroy()

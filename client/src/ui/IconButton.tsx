@@ -47,6 +47,6 @@ export function IconButton({label,...props}:Props) {
       onPointerLeave={hide} onBlur={hide}
       onFocus={e=>{if(e.currentTarget.matches(':focus-visible')) show()}}/>
     {state==='visible' && createPortal(
-      <span className="buttonHint" ref={hint} aria-hidden="true">{label}</span>,document.body)}
+      <span className="buttonHint" ref={hint} aria-hidden="true">{label}</span>,document.fullscreenElement ?? document.body)}
   </>
 }

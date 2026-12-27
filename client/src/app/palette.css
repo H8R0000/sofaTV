@@ -9,6 +9,12 @@
  --text:#fff7fd;--muted:#c0b5cd;--accent:#ff7999;--ink:#280f20;--cool:#bcabff;--third:#ffc886;
  --line:#ebd6ff21;--wash:#422742;--air:#32294d;
 }
+[data-theme="aurora"] {
+ --base:#0e1022;--side:#15182e;--fill:#1b1e39;--raise:#262b4e;--active:#34345f;
+ --text:#f4f5ff;--muted:#b3bada;--accent:#b4a1ff;--ink:#131333;--cool:#83d6ff;--third:#ffce96;
+ --line:#b7c5ff26;--online:#76dfdf;--danger:#ff93a5;--wash:#183662;--air:#32275d;
+ --aurora:linear-gradient(112deg,#c1a6ff 0%,#a5adff 52%,#82d6ff 100%);
+}
 [data-theme="lagoon"] {
  --base:#0b1821;--side:#112735;--fill:#142d3b;--raise:#1c3947;--active:#1c4955;
  --text:#f0faff;--muted:#a9c5d5;--accent:#58e0cb;--ink:#052926;--cool:#86c5ff;--third:#ffb781;

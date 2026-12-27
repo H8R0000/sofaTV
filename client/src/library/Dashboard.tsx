@@ -37,7 +37,7 @@ export function Dashboard({room,tab,revision,upload,progress,refresh,prioritize,
   const empty=!room.current && !room.presenter && !room.movies.some(m=>!m.pending && (!m.rutube || m.saved || m.progress))
   return <div className="shelf">
       <div className="shelfHeading">
-        {tab==='history' && <a href="#/" title="В медиатеку" aria-label="В медиатеку"><ArrowLeft size={20}/></a>}
+        {tab==='history' && <a href="#/library" title="В медиатеку" aria-label="В медиатеку"><ArrowLeft size={20}/></a>}
         <h1>{library?'Медиатека':tab==='downloads'?'Загрузки':'История'}</h1>
         {tab!=='history' && <Storage revision={revision+room.movies.length}/>}
         {library && <>

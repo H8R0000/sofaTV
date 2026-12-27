@@ -7,6 +7,7 @@ import { mkdir, mkdtemp, rm, writeFile, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createApp } from './app.ts'
+import { Room } from './room/rooms.ts'
 import Fastify from 'fastify'
 import { openLibrary } from './library/library.ts'
 import { registerRemoval } from './library/removal.ts'
@@ -38,6 +39,53 @@ async function setup(t: TestContext, lan?:Parameters<typeof createApp>[1]) {
   }
   return {app, dir, connect}
 }
+
+test('гостиная меняется у обоих зрителей и сохраняется для нового подключения',async t=>{
+  const {connect}=await setup(t)
+  const a=await connect()
+  const start={lamp:true,garland:'warm',weather:'clear'}
+  assert.deepEqual(a.snapshot.ambience,start)
+  const b=await connect()
+  async function press(sender:typeof a,item:string) {
+    const both=Promise.all([a.next(),b.next()])
+    sender.send({type:'ambience',item})
+    const [left,right]=await both
+    assert.deepEqual(left.ambience,right.ambience)
+    assert.deepEqual(left.state,a.snapshot.state)
+    assert.deepEqual(left.voice,[])
+    return left.ambience
+  }
+  assert.deepEqual(await press(a,'lamp'),{...start,lamp:false})
+  assert.equal((await press(b,'garland'))?.garland,'ice')
+  assert.equal((await press(a,'window'))?.weather,'rain')
+  const late=await connect()
+  assert.deepEqual(late.snapshot.ambience,{lamp:false,garland:'ice',weather:'rain'})
+  assert.equal((await press(b,'window'))?.weather,'snow')
+  assert.equal((await press(a,'garland'))?.garland,'violet')
+  await press(b,'window')
+  await press(a,'garland')
+  assert.deepEqual(await press(b,'lamp'),start)
+})
+
+test('гостиная игнорирует неизвестные предметы и действия из медиатеки или во время фильма',async t=>{
+  const {connect}=await setup(t)
+  const a=await connect(headers,'main&viewing=0')
+  assert.ok(a.snapshot.ambience)
+  async function after(message:object) {
+    const next=a.next()
+    a.send(message)
+    const result=await next
+    assert.deepEqual(result.ambience,a.snapshot.ambience)
+    return result
+  }
+  a.send({type:'ambience',item:'lamp'})
+  await after({type:'viewing',enabled:true})
+  a.send({type:'ambience',item:'unknown'})
+  const id=a.snapshot.movies[0].id
+  assert.equal((await after({type:'select',id})).current,id)
+  a.send({type:'ambience',item:'window'})
+  await after({type:'activity',idle:false,library:false})
+})
 
 test('update waits for viewers and calls but accepts the library, then blocks new uploads',async t=>{
   const {app,connect}=await setup(t)
@@ -455,11 +503,16 @@ test('local browser tabs share one presence while independent browsers can use t
   await library
   const watching=a.next()
   b.send({type:'viewing',enabled:true})
-  assert.equal((await watching).presence?.[0].status,'room')
+  const inside=(await watching).presence
+  assert.equal(inside?.length,1)
+  assert.equal(inside?.[0].status,'room')
+  assert.equal(inside?.[0].inRoom,true)
   const closed=a.next()
   const [,secondTab]=app.websocketServer.clients
   secondTab.terminate()
-  assert.equal((await closed).presence?.[0].status,'library')
+  const outside=(await closed).presence?.[0]
+  assert.equal(outside?.status,'library')
+  assert.ok(!outside?.inRoom)
   const c=await connect(headers,'main&browser='+'b'.repeat(32))
   const both=c.next()
   c.send({type:'name',name:'Кот',avatar:4})
@@ -489,6 +542,117 @@ test('presence keeps legacy local windows separate and derives activity from the
   assert.equal((await inCall).presence?.find(p=>p.id===a.snapshot.self)?.watching,true)
   assert.equal(await status({type:'screen',enabled:true}),'sharing')
   assert.equal(await status({type:'voice',enabled:false}),'away')
+})
+
+test('direct calls reserve a place until the target explicitly answers',{timeout:4000},async t=>{
+  const {connect}=await setup(t)
+  const a=await connect(), b=await connect(), c=await connect()
+  const snapshots=Promise.all([a.next(),b.next(),c.next()])
+  a.send({type:'voice',enabled:true,invite:b.snapshot.profileId})
+  const [outgoing,incoming,bystander]=await snapshots
+  assert.ok(incoming.invitation)
+  const {id}=incoming.invitation
+  assert.deepEqual(outgoing.invitation,incoming.invitation)
+  assert.equal(incoming.invitation.to,b.snapshot.profileId)
+  assert.equal(incoming.invitation.from,a.snapshot.self)
+  assert.deepEqual(incoming.voice,[a.snapshot.self])
+  assert.ok(!bystander.invitation)
+  for (const [client,accept] of [[c,id],[b,undefined],[b,'stale']] as const) {
+    const denied=client.next()
+    client.send({type:'voice',enabled:true,accept})
+    assert.ok('voiceDenied' in await denied)
+  }
+  const joined=a.next()
+  b.send({type:'voice',enabled:true,accept:id})
+  const call=await joined
+  assert.equal(call.invitation,null)
+  assert.deepEqual(call.voice,[a.snapshot.self,b.snapshot.self])
+})
+
+test('decline releases temporary voice, cancellation preserves a previous voice session',{timeout:4000},async t=>{
+  const {connect}=await setup(t)
+  const a=await connect(), b=await connect()
+  async function change(client:typeof a,input:object) {
+    const result=a.next()
+    client.send(input)
+    return await result
+  }
+  const invite={type:'voice',enabled:true,invite:b.snapshot.profileId}
+  const first=(await change(a,invite)).invitation!
+  const declined=await change(b,{type:'dismissCall',id:first.id})
+  assert.equal(declined.invitation,null)
+  assert.deepEqual(declined.voice,[])
+  await change(a,{type:'voice',enabled:true})
+  const second=(await change(a,invite)).invitation!
+  assert.notEqual(first.id,second.id)
+  const cancelled=await change(a,{type:'dismissCall',id:second.id})
+  assert.deepEqual(cancelled.voice,[a.snapshot.self])
+  assert.equal(cancelled.invitation,null)
+})
+
+test('unanswered invitation times out after 30 seconds and accepted calls stay connected',t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const room=new Room('main','Общая')
+  let expired=0
+  room.invite('a','b',()=>expired++)
+  t.mock.timers.tick(29999)
+  assert.ok(room.invitation)
+  t.mock.timers.tick(1)
+  assert.equal(expired,1)
+  assert.equal(room.voice.size,0)
+  assert.equal(room.invitation,null)
+  room.invite('a','b',()=>expired++)
+  room.endInvitation(true)
+  t.mock.timers.tick(30000)
+  assert.equal(expired,1)
+  assert.ok(room.voice.has('a'))
+})
+
+test('closing one target tab keeps ringing until the last tab disconnects',{timeout:4000},async t=>{
+  const {connect,app}=await setup(t)
+  const a=await connect()
+  const target=()=>connect(headers,'main&viewing=0&browser='+'b'.repeat(32))
+  const b=await target()
+  await target()
+  const snapshot=a.next()
+  a.send({type:'voice',enabled:true,invite:b.snapshot.profileId})
+  const id=(await snapshot).invitation!.id
+  const [,first,last]=app.websocketServer.clients
+  const remaining=a.next()
+  first.terminate()
+  assert.equal((await remaining).invitation?.id,id)
+  const closed=a.next()
+  last.terminate()
+  const result=await closed
+  assert.equal(result.invitation,null)
+  assert.deepEqual(result.voice,[])
+})
+
+test('room presence follows the open page independently of the call and movie',{timeout:4000},async t=>{
+  const {connect}=await setup(t)
+  const a=await connect(), b=await connect()
+  async function change(input:object) {
+    const next=b.next()
+    a.send(input)
+    return await next
+  }
+  const person=(state:typeof b.snapshot)=>state.presence?.find(p=>p.id===a.snapshot.profileId)
+  const joined=await change({type:'voice',enabled:true})
+  assert.equal(person(joined)?.inRoom,true)
+  const outside=await change({type:'viewing',enabled:false})
+  assert.equal(person(outside)?.status,'call')
+  assert.ok(!person(outside)?.inRoom)
+  await change({type:'viewing',enabled:true})
+  const id=a.snapshot.movies[0].id
+  await change({type:'select',id})
+  await change({type:'seek',id,position:30})
+  await change({type:'chat',text:'Ещё один?'})
+  const closed=await change({type:'select',id:null,expected:id})
+  assert.equal(closed.current,null)
+  assert.equal(closed.movies.find(m=>m.id===id)?.progress?.position,30)
+  assert.equal(person(closed)?.inRoom,true)
+  assert.equal(person(closed)?.status,'call')
+  assert.equal(closed.chat.at(-1)?.text,'Ещё один?')
 })
 
 test('equal controls, distinct animal names and chat attribution',{timeout:3000},async t=>{

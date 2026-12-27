@@ -1,8 +1,23 @@
 import type { Presence, Snapshot } from '../../../shared/playback.ts'
 
-export function catalogTab(tab:string,hasMovie:boolean,sharing:boolean) {
-  if (tab!=='room') return tab
-  return hasMovie || sharing ? null : 'library'
+export function pageFor(hash:string) {
+  const path=hash.slice(2)
+  return path==='settings' ? path : catalogTab(path) ?? 'room'
+}
+
+type DialRoom=Pick<Snapshot,'self'|'profileId'|'voice'|'reserved'|'invitation'|'presence'>
+
+export function canDial(room:DialRoom,person:Presence) {
+  return room.invitation===null && !room.reserved && person.id!==(room.profileId ?? room.self)
+    && person.status!=='offline' && !person.callId && !room.voice.some(id=>id!==room.self)
+}
+
+export function dialTargets(room:DialRoom) {
+  return room.presence?.filter(person=>canDial(room,person)) ?? []
+}
+
+export function catalogTab(tab:string) {
+  return tab==='library' || tab==='history' || tab==='downloads' ? tab : null
 }
 
 export function roomPeople(people:Presence[]) {
@@ -14,9 +29,9 @@ export function roomPeople(people:Presence[]) {
   }
 }
 
-export function couchScene(people:Presence[]) {
-  const online=people.filter(p=>p.status!=='offline')
-  if (!online.length) return 'empty'
+export function couchScene(people:Presence[],place:'library'|'room'='library') {
+  const online=people.filter(p=>place==='room' ? p.inRoom || p.status==='room' : p.status!=='offline')
+  if (!online.length) return place==='room'?'solo':'empty'
   if (online.length===1) return online[0].watching?'soloSleep':'solo'
   if (online.some(p=>p.watching)) return 'sleep'
   return online.filter(p=>p.callId).length>=2?'call':'pair'
@@ -80,6 +95,14 @@ export function callingElsewhere(room:Snapshot) {
 
 export function canJoinCall(voice:string[],self:string,busy:boolean,elsewhere=false) {
   return !busy && !voice.includes(self) && !callAction(voice.length,elsewhere).disabled
+}
+
+export function micMuted(saved:string|null) {
+  return saved!=='1'
+}
+
+export function autoJoin(hungUp:boolean,reserved:boolean) {
+  return !hungUp && !reserved
 }
 
 export function callAction(voices:number,elsewhere=false) {

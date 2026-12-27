@@ -6,8 +6,9 @@ import { Splitter } from '../room/Splitter'
 import { animateLake } from './lake.ts'
 import { Avatar } from './Appearance'
 import { IconButton } from '../ui/IconButton'
+import { CallButton, type Dial } from '../room/CallInvite'
 
-function People({room,compact=false}:{room:Snapshot,compact?:boolean}) {
+function People({room,compact=false,dial}:{room:Snapshot,compact?:boolean,dial:Dial}) {
   const movie=room.movies.find(m=>m.id===room.current)
   const people=room.presence ?? []
   return [false,true].map(offline=>{
@@ -26,6 +27,7 @@ function People({room,compact=false}:{room:Snapshot,compact?:boolean}) {
             {!offline && <small>{label}</small>}
             {!me && person.watching && <a href="#/room/main">Присоединиться</a>}
           </div>}
+          {!compact && <CallButton room={room} person={person} dial={dial}/>}
         </div>
       })}
     </section>
@@ -39,7 +41,7 @@ function Lake({room}:{room:Snapshot}) {
   return <canvas className="lake" width="264" height="116" aria-hidden="true" ref={canvas}/>
 }
 
-export function PresencePanel({room,library}:{room:Snapshot,library:boolean}) {
+export function PresencePanel({room,library,dial}:{room:Snapshot,library:boolean,dial:Dial}) {
   const panel=useRef<HTMLElement>(null)
   useLayoutEffect(()=>{
     const list=panel.current!
@@ -69,7 +71,7 @@ export function PresencePanel({room,library}:{room:Snapshot,library:boolean}) {
         localStorage.setItem('compactPresence',compact?'0':'1')
         setCompact(!compact)
       }}>{compact?<PanelRightOpen size={18}/>:<PanelRightClose size={18}/>}</IconButton>
-      <People room={room} compact={compact}/>
+      <People room={room} compact={compact} dial={dial}/>
     </aside>
   </>
 }
