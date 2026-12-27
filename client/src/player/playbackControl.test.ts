@@ -3,6 +3,15 @@ import assert from 'node:assert/strict'
 import { syncPlayer, type VideoPlayer, adjustMp4Rate, matchesCopy, bufferedAhead } from './playbackControl.ts'
 import * as mp4 from './playbackControl.ts'
 
+test('подсказка перемотки учитывает шаг, направление и границы фильма',()=>{
+  assert.equal(mp4.seekCue(17.3,27.3),'+10 с')
+  assert.equal(mp4.seekCue(12,7),'−5 с')
+  assert.equal(mp4.seekCue(2.4,0),'−2,4 с')
+  assert.equal(mp4.seekCue(59,60),'+1 с')
+  assert.equal(mp4.seekCue(60,60),null)
+  assert.equal(mp4.seekCue(0,NaN),null)
+})
+
 test('player shortcuts step by five seconds, clamp seeks and never steal chat input',()=>{
   assert.equal(mp4.shortcut('ArrowLeft',12,60,false,false),7)
   assert.equal(mp4.shortcut('ArrowRight',12,60,false,false),17)

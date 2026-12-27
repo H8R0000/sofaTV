@@ -1,6 +1,7 @@
 import { ipcRenderer } from 'electron'
 
-ipcRenderer.once('devices', (_, origin: string, approved: string[], requested: string[], settings:{login:boolean,tray:boolean}, application:boolean, canChangeServer:boolean, version?:string) => {
+ipcRenderer.once('devices', (_, origin: string, approved: string[], requested: string[], settings:{login:boolean,tray:boolean}, application:boolean, canChangeServer:boolean, version:string|undefined,theme:string) => {
+  document.documentElement.dataset.theme=theme
   const login=document.querySelector<HTMLInputElement>('#login')!
   const tray=document.querySelector<HTMLInputElement>('#tray')!
   const audio = document.querySelector<HTMLInputElement>('#audio')!

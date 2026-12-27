@@ -56,14 +56,20 @@ export function dragPanes(start:Record<Pane,number>,target:Pane|'corner',dx:numb
   }
 }
 
+export function navigationMax(width:number,threeColumns:boolean) {
+  // Оставляем место для рабочей области, разделителя и панели комнаты.
+  const reserved=480+(threeColumns?261:0)
+  return Math.max(220,Math.min(420,Math.floor(width*.35),width-reserved))
+}
+
 export function sidebarWidth(total:number,saved:number,presence=false) {
   const desired=saved || Math.max(260,Math.min(350,total*0.23))
   return paneSize('sidebar',desired,total,presence)
 }
 
 export function paneSize(pane:Pane,size:number,available:number,presence=false) {
-  const min=pane==='chat'?150:presence?200:260
-  const max=pane==='chat'?available-260:Math.min(560,Math.max(presence?300:260,available-560))
+  const min=pane==='chat'?226:presence?200:260
+  const max=pane==='chat'?available-260:Math.min(560,Math.max(260,available-560))
   return Math.max(min,Math.min(max,Math.round(size)))
 }
 

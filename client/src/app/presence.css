@@ -1,11 +1,11 @@
 .presence { background:var(--side); color:var(--text); padding:22px 18px; overflow:auto }
 .presencePanel { display:none; position:sticky; top:0; height:100dvh; border-left:1px solid var(--line) }
-:root:has(.dashboard>.presencePanel), .presencePanel {
+:is(.workspace,.presencePanel) {
   scrollbar-width:thin;
   scrollbar-color:transparent transparent;
   transition:scrollbar-color .2s;
 }
-:root.scrolling:has(.dashboard>.presencePanel), .presencePanel.scrolling {
+:is(.workspace,.presencePanel).scrolling {
   scrollbar-color:color-mix(in srgb,var(--muted) 55%,transparent) transparent;
   transition:none;
 }
@@ -44,6 +44,12 @@
   .presencePanel section { display:flex; gap:14px; align-items:center }
   .presencePanel section+section { margin:0; padding:0 0 0 16px; border:0; border-left:1px solid var(--line) }
   .presencePanel h2,.presencePanel .presenceRow { margin:0; flex:none; white-space:nowrap; max-width:220px }
+}
+@media(max-width:440px) {
+  .presencePanel { gap:8px; padding-inline:8px }
+  .presencePanel section { gap:8px }
+  .presencePanel .presenceRow { gap:8px; max-width:min(220px,100vw - 184px) }
+  .presencePanel .presenceRow a { font-size:12px }
 }
 @media(min-width:981px) {
   .dashboard:has(>.presencePanel) { grid-template-columns:var(--nav-width) minmax(0,1fr) calc(var(--sidebar,310px) + 1px) }

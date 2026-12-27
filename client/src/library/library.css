@@ -53,7 +53,6 @@ select { height:42px; font-weight:500 }
 }
 @media(prefers-reduced-motion:no-preference) {
   .frame,.hoverPlay,.movieCard .removeVideo { transition:opacity .15s,filter .15s }
-  .navigation :is(button,a),.libraryMenu :is(button,a) { transition:color .12s,background-color .12s }
 }
 .movie:hover .hoverPlay,.movie:focus-visible .hoverPlay { opacity:1 }
 .movie:hover .thumb { border-color:var(--accent) }
@@ -83,4 +82,14 @@ select { height:42px; font-weight:500 }
   .tools h2 { flex-basis:100% }
   .movies:not(.rows) { grid-template-columns:100% }
   .copy progress { display:none }
+  .copy .actions { gap:6px }
+  .copy .actions button { padding-inline:9px; gap:6px; font-size:14px; justify-content:center }
+  .copy .runtime { white-space:normal; line-height:1.5 }
+}
+@container (max-width:330px) {
+  .copy .actions .primary { flex-basis:100% }
+  .copy .actions button:not(.primary) { flex:auto }
+  .tools .collectionSort { margin-right:auto }
+  .tools .collectionSort select { padding-left:6px }
+  .library .tools button { padding:7px }
 }

@@ -14,6 +14,25 @@ window.addEventListener('DOMContentLoaded', async () => {
   })
   const change = document.querySelector<HTMLButtonElement>('#change')!
   const message = document.querySelector('p')!
+  const retry = document.querySelector<HTMLElement>('#retry')!
+  const attempt = document.querySelector<HTMLElement>('#attempt')!
+  const cancel = document.querySelector<HTMLButtonElement>('#cancel')!
+  let countdown: number | undefined
+  ipcRenderer.on('retry', (_, number: number, delay: number) => {
+    clearInterval(countdown)
+    retry.hidden = false
+    const next = Date.now() + delay
+    function update() {
+      const seconds = Math.ceil((next - Date.now()) / 1000)
+      attempt.textContent = `Попытка ${number}` + (seconds > 0 ? ` через ${seconds} с` : '')
+    }
+    update()
+    if (delay) countdown = window.setInterval(update, 1000)
+  })
+  cancel.onclick = () => ipcRenderer.send('cancel-connect')
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !retry.hidden) cancel.click()
+  })
 
   function edit() {
     message.textContent = ''
@@ -24,12 +43,17 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function openServer() {
+    if (submit.disabled) return
     submit.disabled = input.readOnly = change.hidden = true
     document.body.classList.add('connecting')
     const result = await ipcRenderer.invoke('connect', input.value)
+    clearInterval(countdown)
+    retry.hidden = true
     document.body.classList.remove('connecting')
     submit.disabled = false
-    if (result === 'invalid') {
+    if (result === 'cancelled') {
+      edit()
+    } else if (result === 'invalid') {
       edit()
       message.textContent = 'Введите HTTPS-адрес без логина, пути и параметров.'
     } else if (result === 'failed') {

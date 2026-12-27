@@ -16,13 +16,49 @@ test('the seated puppy matches the outline and tilted eye highlights of concept 
 })
 
 test('all puppy poses fit the canvas and have distinct silhouettes',()=>{
-  const poses=['sit','happy','walk','sleep','carry'] as const
+  const poses=['sit','happy','walk','sleep','carry','fall','land','wave','love','sniff','stretch','eat'] as const
   const images=poses.map(action=>frame(action,0))
-  assert.equal(new Set(images.map(image=>image.map(row=>row.map(Boolean).join()).join())).size,5)
+  assert.equal(new Set(images.map(image=>image.map(row=>row.map(Boolean).join()).join())).size,poses.length)
   for(const action of poses) for(let tick=0;tick<40;tick++) {
     const image=frame(action,tick)
     assert.equal(image.length,80)
     for(const row of image) assert.equal(row.length,80)
+  }
+})
+
+test('landing bends the legs while paws stay planted, carrying swings with the hand',()=>{
+  const top=(action:'land'|'sit',tick:number)=>frame(action,tick).findIndex(row=>row.some(Boolean))
+  assert.ok(top('land',1)>top('sit',0)+3)
+  assert.ok(top('land',3)<top('land',1))
+  for(const action of ['land','sniff','stretch','wave','love'] as const) for(let tick=0;tick<16;tick++)
+    assert.equal(frame(action,tick).findLastIndex(row=>row.some(Boolean)),77,action)
+  assert.notDeepEqual(frame('carry',0,-1).slice(60),frame('carry',0,1).slice(60))
+})
+
+test('eating dips the muzzle repeatedly while keeping the paws on the ground',()=>{
+  const top=(tick:number)=>frame('eat',tick).findIndex(row=>row.some(Boolean))
+  assert.ok(top(4)>top(0)+10)
+  assert.ok(top(4)>top(7))
+  assert.ok(top(10)>top(7))
+  assert.ok(top(23)<top(18))
+  // Верх полной порции на строке 52, остатки на 58. Глаза выше корма.
+  assert.ok(top(4)+32<52)
+  assert.ok(top(16)>top(4) && top(16)+32<58)
+  for(let tick=0;tick<24;tick++)
+    assert.equal(frame('eat',tick).findLastIndex(row=>row.some(Boolean)),77)
+})
+
+test('outstretched paws stay connected to the body',()=>{
+  for(const action of ['sniff','stretch','fall','carry','wave','walk','eat'] as const) for(let tick=0;tick<24;tick++) {
+    const image=frame(action,tick)
+    const stack=[[40,48]]
+    while (stack.length) {
+      const [x,y]=stack.pop()!
+      if (!image[y]?.[x]) continue
+      image[y][x]=''
+      stack.push([x-1,y],[x+1,y],[x,y-1],[x,y+1])
+    }
+    assert.ok(!image.some(row=>row.some(Boolean)),action+' '+tick)
   }
 })
 

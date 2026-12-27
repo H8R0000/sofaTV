@@ -72,8 +72,11 @@ app.whenReady().then(async () => {
   await ui("document.querySelector('#action').click()")
   await waitFor(() => finish)
   await checkLayout('downloading')
+  const [lateResize] = panel().webContents.ipc.listeners('content-height')
   panel().close()
   await waitFor(() => !panel())
+  // ResizeObserver мог отправить высоту перед самым закрытием окна.
+  assert.doesNotThrow(() => lateResize({}, 180))
   finish()
   await waitFor(() => notice)
   assert.equal(notice.silent, true)

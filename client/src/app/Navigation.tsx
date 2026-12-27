@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Download, Library, MonitorUp, PanelLeftClose, PanelLeftOpen, Settings, Volume2 } from 'lucide-react'
 import type { Snapshot } from '../../../shared/playback.ts'
 import { Voice, type Signal } from '../room/Voice'
 import { callingElsewhere, canJoinCall } from '../room/room.ts'
 import { Avatar } from './Appearance'
 import { Puppy } from '../puppy/Puppy'
+import { IconButton } from '../ui/IconButton'
 import { Splitter } from '../room/Splitter'
 
 const emptyCalls=[
@@ -42,6 +43,26 @@ export function Navigation({tab,room,people,stage,send,signal}:Props) {
     return ()=>media.removeEventListener('change',update)
   },[])
   const collapsed=small?!mobileOpen:compact
+  const nav=useRef<HTMLElement>(null)
+  useLayoutEffect(()=>{
+    const menu=nav.current!
+    const active=menu.querySelector<HTMLElement>('a[aria-current]')
+    if (!active) return
+    const align=()=>{
+      menu.style.setProperty('--marker-y',active.offsetTop+'px')
+      menu.style.setProperty('--marker-height',active.offsetHeight+'px')
+    }
+    align()
+    const observer=new ResizeObserver(align)
+    observer.observe(menu)
+    return ()=>observer.disconnect()
+  },[tab,collapsed])
+  useEffect(()=>{
+    if (!mobileOpen) return
+    const close=(e:KeyboardEvent)=>{if (e.key==='Escape') setMobileOpen(false)}
+    window.addEventListener('keydown',close)
+    return ()=>window.removeEventListener('keydown',close)
+  },[mobileOpen])
   const me=room.members.indexOf(room.self)
   const name=room.names[me] || 'Профиль'
   const toggle=collapsed?'Развернуть меню':'Свернуть меню'
@@ -59,12 +80,12 @@ export function Navigation({tab,room,people,stage,send,signal}:Props) {
     }}>
       <div className="navHead">
         <a className="brand" href="#/">SofaTV</a>
-        <button title={toggle} aria-label={toggle} aria-expanded={!collapsed} onClick={resize}>
+        <IconButton label={toggle} aria-expanded={!collapsed} onClick={resize}>
           {collapsed?<PanelLeftOpen size={19}/>:<PanelLeftClose size={19}/>}
-        </button>
+        </IconButton>
       </div>
       <div className="navScroll">
-        <nav>{links.map(({id,title,icon:Icon,path})=>
+        <nav ref={nav}>{links.map(({id,title,icon:Icon,path})=>
           <a key={id} href={'#/'+path} aria-label={title} aria-current={tab===id?'page':id==='library' && tab==='history'?'location':undefined}
             title={id==='room' && canJoinCall(room.voice,room.self,false,callingElsewhere(room))?'Комната · Двойной щелчок для входа в звонок':title}
             onDoubleClick={id==='room'?()=>joinButton.current?.click():undefined}>
@@ -78,7 +99,9 @@ export function Navigation({tab,room,people,stage,send,signal}:Props) {
             <span>{emptyCall}</span>
           </small>}
         </div>
-        <Puppy room={tab==='room'} playing={tab==='room' && (!!room.presenter || (!!room.current && room.state.playing))}/>
+        <Puppy room={tab==='room'} playing={tab==='room' && (!!room.presenter || (!!room.current && room.state.playing))}
+          company={room.voice.includes(room.self) && room.voice.length>1 ? 'call' :
+            room.presence?.some(p=>p.id!==(room.profileId??room.self) && p.status!=='offline') ? 'pair' : 'alone'}/>
       </div>
       <Voice room={room} signal={signal} send={send} roster={roster} people={people} stage={stage} joinButton={joinButton}/>
       <div className="profileBar">
@@ -88,9 +111,9 @@ export function Navigation({tab,room,people,stage,send,signal}:Props) {
           <span className="title">{name}</span>
           <Settings size={19} aria-hidden="true"/>
         </a>
-        <button data-settings className="gear" aria-label="Настройки приложения" title="Настройки приложения">
+        <IconButton data-settings className="gear" label="Настройки приложения">
           <Settings size={19}/>
-        </button>
+        </IconButton>
       </div>
     </aside>
     {!small && !collapsed && <Splitter pane="sidebar" navigation/>}

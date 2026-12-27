@@ -1,0 +1,85 @@
+.buttonHint {
+  position:fixed; z-index:100; pointer-events:none; max-width:calc(100vw - 16px);
+  padding:6px 10px; border-radius:5px; background:var(--base); color:var(--text);
+  border:1px solid var(--line); box-shadow:0 3px 12px #0003;
+  font-size:13px; font-weight:600; line-height:1.35;
+}
+
+/* Движение только при сворачивании. Ширину при перетаскивании задаёт разделитель. */
+@property --nav-open { syntax:"<number>"; inherits:false; initial-value:1 }
+@property --people-open { syntax:"<number>"; inherits:false; initial-value:1 }
+
+@media (prefers-reduced-motion:no-preference) {
+  :root { --feedback:120ms ease-out }
+  .playbackCue { scale:.96; transition:opacity 150ms ease-out,scale 150ms ease-out }
+  .playbackCue[data-visible] { scale:1; transition-duration:80ms }
+  @starting-style { .playbackCue[data-visible] { opacity:0; scale:.96 } }
+  .timeline .rail { transition:height var(--feedback) }
+  .timeline:is(:hover,:focus-within) .rail { height:7px }
+  .controls .row button:not(.playerMenu *) { transition:background-color var(--feedback),color var(--feedback),scale 90ms ease-out }
+  .controls .row button:enabled:active:not(.playerMenu *) { scale:.97 }
+  html[data-mini] .stage .screen { animation:miniIn 160ms ease-out }
+  html[data-mini] .screen button[data-mini] { transition:opacity var(--feedback) }
+  @keyframes miniIn { from { opacity:.78; scale:.985 } }
+  .navigation nav::after { transition:translate 160ms ease-out }
+  .catalogDialog[open] { animation:dialogIn 150ms ease-out }
+  .catalogDialog[open]::backdrop,.navShade,.chatNew { animation:hintIn var(--feedback) }
+  @keyframes dialogIn { from { opacity:0; scale:.98 } }
+  .avatar .level::before { transition:opacity 180ms ease-out }
+  .avatar .speaking::before { transition-duration:80ms }
+  .peopleCard .camera { outline:2px solid transparent; outline-offset:-2px; transition:outline-color var(--feedback) }
+  .camera.playing,.roomDevices .member,.navVoice .emptyCall { animation:hintIn 160ms ease-out }
+  .callSignal:not(:empty) { animation:signalIn 160ms ease-out }
+  .signalBars span { transition:background-color var(--feedback) }
+  .micSlash { stroke-dasharray:1; animation:muteIn 140ms ease-out }
+  @keyframes muteIn { from { stroke-dashoffset:1 } }
+  @keyframes signalIn { from { color:var(--muted); opacity:0 } }
+  .navVoice .member { animation:memberIn 150ms ease-out }
+  .navVoice .leaving { animation:memberIn 140ms ease-in reverse both; overflow:clip }
+  .navVoice .leaving .person { display:flex; align-items:center }
+  .navVoice:has(.leaving) .emptyCall { display:none }
+  @keyframes memberIn {
+    from { opacity:0; max-height:0; overflow:clip }
+    to { opacity:1; max-height:48px; overflow:clip }
+  }
+  @media(min-width:891px) {
+    .dashboard { transition:--nav-open 170ms ease-out,--people-open 170ms ease-out }
+    .dashboard:has(>.navigation) {
+      --nav-width:calc(60px + (var(--navigation,clamp(250px,18vw,282px)) - 60px) * var(--nav-open,1));
+      --label-opacity:clamp(0,(var(--nav-open,1) - .75) * 4,1);
+    }
+    .dashboard:has(>.navigation.compact) { --nav-open:0 }
+    .navigation { overflow-x:clip }
+    .navigation .brand,.navigation nav a,.voice .joinCall { white-space:nowrap }
+    .navigation .brand,.navigation nav a>span,.voice .joinCall span {
+      min-width:0; overflow:hidden; opacity:var(--label-opacity);
+    }
+    .voice .joinCall span { text-overflow:ellipsis }
+    .navHead button { flex:none }
+  }
+  @media(min-width:981px) {
+    .dashboard:has(>.presencePanel),.dashboard:has(>.presencePanel.folded) {
+      grid-template-columns:var(--nav-width) minmax(0,1fr) calc(64px + (var(--sidebar,310px) - 63px) * var(--people-open,1));
+    }
+    .dashboard:has(>.presencePanel.folded) { --people-open:0 }
+    .presencePanel { overflow-x:clip }
+  }
+  @media(max-width:890px) {
+    .navigation:not(.compact) { animation:drawerIn 150ms ease-out }
+    @keyframes drawerIn { from { opacity:0; translate:-12px 0 } }
+  }
+  .navigation :is(button,a),.libraryMenu :is(button,a),.shelfHeading>button,
+  .presencePanel>button,.tools button,.copy .actions button,.playerSettings button {
+    transition:background-color var(--feedback),color var(--feedback),scale 90ms ease-out;
+  }
+  :is(.navHead,.callBar,.profileBar,.presencePanel,.shelfHeading,.tools,.copy .actions,.playerSettings)>button:enabled:active {
+    scale:.97;
+  }
+  .libraryMenu:popover-open,.audioOptions:popover-open,.playerMenu:not([hidden]) {
+    animation:menuIn 140ms ease-out;
+  }
+  .playerMenu { --menu-offset:4px }
+  .buttonHint { animation:hintIn 100ms ease-out }
+  @keyframes menuIn { from { opacity:0; translate:0 var(--menu-offset,-4px) } }
+  @keyframes hintIn { from { opacity:0 } }
+}

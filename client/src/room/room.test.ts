@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall, presenceLabel, roomPeople, catalogTab, sidebarWidth, couchScene } from './room.ts'
+import { callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall, presenceLabel, roomPeople, catalogTab, sidebarWidth, couchScene, navigationMax } from './room.ts'
 
 test('диван показывает профили в сети, совместный звонок и просмотр',()=>{
   const first={id:'a',name:'А',status:'call' as const,callId:'1'}
@@ -18,7 +18,7 @@ test('catalog and room share the responsive sidebar width and the saved override
   assert.equal(sidebarWidth(1400,420),420)
   assert.equal(sidebarWidth(940,420),380)
   assert.equal(sidebarWidth(1000,210,true),210)
-  assert.equal(sidebarWidth(740,420,true),300)
+  assert.equal(sidebarWidth(740,420,true),260)
   assert.equal(sidebarWidth(1000,0,true),260)
 })
 
@@ -84,9 +84,22 @@ test('dragging a seam moves only that axis, the junction moves both',()=>{
 test('splitters keep the movie, participants and chat usable',()=>{
   assert.equal(paneSize('sidebar',10,1200),260)
   assert.equal(paneSize('sidebar',900,940),380)
-  assert.equal(paneSize('chat',0,640),150)
+  assert.equal(paneSize('chat',0,640),226)
+  assert.equal(paneSize('chat',150,900),226)
+  assert.equal(paneSize('chat',900,466),226)
   assert.equal(paneSize('chat',500,640),380)
   assert.equal(paneSize('sidebar',329,1200),329)
+})
+
+test('expanded panels preserve at least 480px of workspace near the desktop breakpoint',()=>{
+  for (const width of [981,1000,1024,1130,1366,1920]) {
+    const available=width-navigationMax(width,true)
+    for (const library of [true,false]) {
+      assert.ok(available-sidebarWidth(available,560,library)-1>=480)
+    }
+  }
+  assert.equal(navigationMax(1440,true),420)
+  assert.ok(navigationMax(930,false)>250)
 })
 
 test('voice distinguishes empty room, outgoing and incoming calls',()=>{

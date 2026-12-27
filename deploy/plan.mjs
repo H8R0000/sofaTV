@@ -7,7 +7,7 @@ export function plan(version,notes,tags,files) {
   if (!stable.test(tag) || !notes?.trim()) throw Error('Укажите версию X.Y.Z и описание')
   if (tags.some(t=>stable.test(t) && t.localeCompare(tag,'en',{numeric:true})>=0))
     throw Error('Нужна новая версия')
-  return files.some(file=>/^(desktop\/|client\/src\/app\/lake\.ts$|client\/public\/(fonts\/|owl(16|44)\.svg$))/.test(file))
+  return files.some(file=>/^(desktop\/|client\/src\/app\/(lake\.ts|palette\.css)$|client\/public\/(fonts\/|owl(16|44)\.svg$))/.test(file))
 }
 
 if (import.meta.main) {

@@ -29,7 +29,13 @@ export function App() {
   const [linking,setLinking]=useState(false)
   const [revision,setRevision]=useState(0)
   useEffect(() => {
-    const navigate = () => { setTab(page()); setLinking(false); setError(''); window.scrollTo(0,0) }
+    const navigate = () => {
+      setTab(page())
+      setLinking(false)
+      setError('')
+      window.scrollTo(0,0)
+      workspace.current?.scrollTo(0,0)
+    }
     window.addEventListener('hashchange', navigate)
     return () => window.removeEventListener('hashchange', navigate)
   }, [])
@@ -38,6 +44,7 @@ export function App() {
   useEffect(()=>{
     if (room) send({type:'viewing',enabled:watching})
   },[watching,room?.self])
+  const workspace=useRef<HTMLDivElement>(null)
   const picker = useRef<HTMLInputElement>(null)
   const volume = useRef(1)
 
@@ -100,7 +107,7 @@ export function App() {
       e.target.value = ''
     }}/>
     <Navigation room={room} tab={tab} people={people} stage={stage} send={send} signal={signal}/>
-    <div className="workspace">
+    <div className="workspace" ref={workspace}>
     {error && !linking && <p role="alert">{error}</p>}
     {tab==='settings' ? <Appearance send={send} currentName={room.names[me]} currentAvatar={room.avatars?.[me]}
       remote={room.remoteProfile ?? (!!room.profileId && room.profileId!==room.self)}/>

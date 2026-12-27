@@ -1,6 +1,7 @@
 import { createPortal } from 'react-dom'
 import { Avatar } from '../app/Appearance'
-import { useEffect, useMemo, useRef, useState, type Ref } from 'react'
+import { IconButton } from '../ui/IconButton'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { MonitorUp, MonitorOff, ArrowLeft, Expand } from 'lucide-react'
 import { MiniButton } from '../player/MiniButton'
 import { FullscreenButton } from '../player/FullscreenButton'
@@ -23,6 +24,8 @@ function Camera({stream,self,back}:{stream:MediaStream,self:boolean,back?:()=>vo
     return ()=>{el.srcObject=null}
   },[stream])
   const video=<video className={self?'camera mirror':'camera'} ref={ref} autoPlay muted playsInline
+    onPlaying={e=>e.currentTarget.classList.add('playing')}
+    onEmptied={e=>e.currentTarget.classList.remove('playing')}
     onDoubleClick={back?e=>void toggleRoomFullscreen(e.currentTarget).catch(()=>{}):undefined}/>
   if (!back) return video
   return <section className="stage cameraStage">
@@ -53,6 +56,27 @@ function useSpeaking(stream:MediaStream|null,context:AudioContext|null) {
     return ()=>{clearInterval(timer);source.disconnect();setSpeaking(false)}
   },[stream,context])
   return speaking
+}
+
+// При выходе сохраняем только подпись строки. Потоки и кнопки удаляются сразу.
+type CallLabel={id:string,name:string,avatar?:number|null,position:number}
+function useLeaving(room:Snapshot) {
+  const previous=useRef<CallLabel[]>([])
+  const [leaving,setLeaving]=useState<CallLabel[]>([])
+  useLayoutEffect(()=>{
+    const removed=previous.current.filter(person=>!room.voice.includes(person.id))
+    previous.current=room.members.filter(id=>room.voice.includes(id)).map((id,position)=>{
+      const i=room.members.indexOf(id)
+      return {id,name:room.names[i],avatar:room.avatars?.[i],position}
+    })
+    if (removed.length && matchMedia('(prefers-reduced-motion:no-preference)').matches) setLeaving(removed)
+  },[room.members,room.names,room.avatars,room.voice])
+  useEffect(()=>{
+    if (!leaving.length) return
+    const timer=setTimeout(()=>setLeaving([]),160)
+    return ()=>clearTimeout(timer)
+  },[leaving])
+  return leaving.filter(person=>!room.voice.includes(person.id))
 }
 
 export function Voice({room,signal,send,roster,people,stage,joinButton}:{
@@ -250,10 +274,12 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
 
   const speaking=useSpeaking(mic,context.current)
   const partnerSpeaking=useSpeaking(remote,context.current)
+  const leaving=useLeaving(room)
   const roomCalls=room.presence ? roomPeople(room.presence).calls : room.voice
-  const members=(panel:'menu'|'room')=><>
-    {room.members.map((id,index)=>{
-      if (!(panel==='room'?roomCalls:room.voice).includes(id)) return null
+  const members=(panel:'menu'|'room')=>{
+    const calls=panel==='room'?roomCalls:room.voice
+    const rows=room.members.filter(id=>calls.includes(id)).map(id=>{
+      const index=room.members.indexOf(id)
       const self=id===room.self
       const volumeId='volume-'+panel+'-'+id
       const adjustable=id===other
@@ -295,8 +321,14 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
         </button>}
         {stream && panel==='menu' && !people && <Camera stream={stream} self={self}/>}
       </div>
-    })}
-  </>
+    })
+    if (panel==='menu') for (const person of leaving) {
+      rows.splice(person.position,0,<div key={'out-'+person.id} className="leaving" aria-hidden="true" inert>
+        <div className="person"><Avatar id={person.avatar} name={person.name}/><span className="personName">{person.name}</span></div>
+      </div>)
+    }
+    return rows
+  }
   const micLabel=muted?'Включить микрофон':'Выключить микрофон'
   const cameraLabel=!connected?'Камера доступна в звонке':camera?'Выключить камеру':'Включить камеру'
   const bars=signalBars(connected?ping:null)
@@ -323,23 +355,25 @@ export function Voice({room,signal,send,roster,people,stage,joinButton}:{
           aria-label={action.label} disabled={!canJoinCall(room.voice,room.self,busy,elsewhere)} onClick={join}>
           <Phone size={16}/><span>{busy?'Подключение…':action.label}</span>
         </button>}
-        <button title={micLabel} aria-label={micLabel} aria-pressed={!muted} disabled={busy} onClick={()=>{
+        <IconButton label={micLabel} aria-pressed={!muted} disabled={busy} onClick={()=>{
           if(mic) mic.getAudioTracks()[0].enabled=muted
           setMuted(!muted)
         }}>
-          {muted?<MicOff size={18} color="var(--danger)"/>:<Mic size={18}/>}
-        </button>
+          <Mic size={18} aria-hidden="true" color={muted?'var(--danger)':'currentColor'}>
+            {muted && <path className="micSlash" d="M2 2 22 22" pathLength="1"/>}
+          </Mic>
+        </IconButton>
         {mic && <>
-          <button title={cameraLabel} aria-label={cameraLabel} aria-pressed={!!camera} disabled={!connected || requesting}
-            onClick={toggleCamera}>{camera?<Video size={18} color="var(--online)"/>:<VideoOff size={18}/>}</button>
+          <IconButton label={cameraLabel} aria-pressed={!!camera} disabled={!connected || requesting}
+            onClick={toggleCamera}>{camera?<Video size={18} color="var(--online)"/>:<VideoOff size={18}/>}</IconButton>
           {joined && room.presenter!==undefined &&
-            <button className="share" title={screenLabel} aria-label={screenLabel} aria-pressed={local}
+            <IconButton className="share" label={screenLabel} aria-pressed={local}
               disabled={screen.busy || (!!room.presenter && !local)} onClick={local?screen.stop:screen.start}>
               {local?<MonitorOff size={18}/>:<MonitorUp size={18}/>}
-            </button>}
-          <button className="hangUp" title="Выйти из звонка" aria-label="Выйти из звонка" onClick={()=>leave()}>
+            </IconButton>}
+          <IconButton className="hangUp" label="Выйти из звонка" onClick={()=>leave()}>
             <PhoneOff size={18}/>
-          </button>
+          </IconButton>
         </>}
       </div>
       {blocked && <button title="Включить звук" onClick={()=>void audio.current?.play().then(()=>setBlocked(false))}><Volume2 size={16}/><span>Включить звук</span></button>}

@@ -1,5 +1,11 @@
 import { positionAt, type Playback } from '../../../shared/playback.ts'
 
+export function seekCue(from:number,to:number) {
+  const seconds=Math.round(Math.abs(to-from)*10)/10
+  if (!Number.isFinite(seconds) || !seconds) return null
+  return (to>from?'+':'−')+String(seconds).replace('.',',')+' с'
+}
+
 export function shortcut(key:string,current:number,duration:number,protectedFocus:boolean,repeat:boolean) {
   if (protectedFocus || !duration) return null
   if (key==='ArrowUp') return {volumeDelta:0.05}

@@ -5,6 +5,7 @@ import { couchScene, presenceLabel } from '../room/room.ts'
 import { Splitter } from '../room/Splitter'
 import { animateLake } from './lake.ts'
 import { Avatar } from './Appearance'
+import { IconButton } from '../ui/IconButton'
 
 function People({room,compact=false}:{room:Snapshot,compact?:boolean}) {
   const movie=room.movies.find(m=>m.id===room.current)
@@ -42,18 +43,18 @@ export function PresencePanel({room,library}:{room:Snapshot,library:boolean}) {
   const panel=useRef<HTMLElement>(null)
   useLayoutEffect(()=>{
     const list=panel.current!
-    const root=document.documentElement
+    const workspace=list.parentElement!.querySelector<HTMLElement>(':scope > .workspace')!
     const timers=new Map<HTMLElement,number>()
     function show(event:Event) {
-      const el=event.target===document ? root : list
+      const el=event.currentTarget as HTMLElement
       el.classList.add('scrolling')
       clearTimeout(timers.get(el))
       timers.set(el,window.setTimeout(()=>el.classList.remove('scrolling'),800))
     }
-    document.addEventListener('scroll',show)
+    workspace.addEventListener('scroll',show)
     list.addEventListener('scroll',show)
     return ()=>{
-      document.removeEventListener('scroll',show)
+      workspace.removeEventListener('scroll',show)
       list.removeEventListener('scroll',show)
       timers.forEach((timer,el)=>{clearTimeout(timer);el.classList.remove('scrolling')})
     }
@@ -64,10 +65,10 @@ export function PresencePanel({room,library}:{room:Snapshot,library:boolean}) {
     {!compact && <Splitter pane="sidebar"/>}
     <aside ref={panel} aria-label="Участники" className={'presence presencePanel'+(compact?' folded':'')}>
       {library && !compact && <Lake room={room}/>}
-      <button aria-expanded={!compact} title={toggle} aria-label={toggle} onClick={()=>{
+      <IconButton aria-expanded={!compact} label={toggle} onClick={()=>{
         localStorage.setItem('compactPresence',compact?'0':'1')
         setCompact(!compact)
-      }}>{compact?<PanelRightOpen size={18}/>:<PanelRightClose size={18}/>}</button>
+      }}>{compact?<PanelRightOpen size={18}/>:<PanelRightClose size={18}/>}</IconButton>
       <People room={room} compact={compact}/>
     </aside>
   </>

@@ -18,7 +18,7 @@ header>.brand { margin-right:auto }
 .stage { grid-area:1/1; min-width:0; container-type:inline-size }
 .roomLayout>.shelf { grid-area:1/1; min-width:0; order:-1 }
 .workspace .roomLayout:has(>.shelf) { background:transparent; padding:0 }
-.roomPanel { grid-area:1/3; min-width:0; position:sticky; z-index:3; top:0; height:max(466px,100dvh); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) 1px var(--chat,200px) }
+.roomPanel { grid-area:1/3; min-width:0; position:sticky; z-index:3; top:0; height:max(466px,100dvh); display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) 1px var(--chat,226px) }
 .peopleCard,.chatCard { padding:14px; min-width:0; min-height:0; background:var(--fill); border:1px solid var(--line); border-radius:3px }
 .peopleCard { overflow:auto; container-type:size }
 .roomDevices { display:contents }
@@ -29,6 +29,8 @@ header>.brand { margin-right:auto }
 .peopleCard .talking .camera { outline:2px solid var(--online); outline-offset:-2px }
 .peopleCard .person svg:first-of-type { color:var(--online) }
 .chatCard { display:flex; flex-direction:column }
+.chatHeader { display:flex; align-items:flex-start; justify-content:space-between }
+.chatNew { margin-left:auto; padding:2px 8px; gap:4px; background:var(--active); color:var(--accent); font-size:13px }
 .memberLine { display:flex; align-items:center; gap:3px }
 .camera { display:block; width:100%; aspect-ratio:16/9; max-height:clamp(80px,calc(50cqh - 108px),320px); object-fit:contain; background:var(--base); border-radius:0; margin-bottom:5px }
 .camera.mirror { transform:scaleX(-1) }
@@ -49,7 +51,9 @@ header>.brand { margin-right:auto }
 .personName[aria-current] { color:var(--text) }
 .person:disabled .avatar { background-color:#633642; color:#ffd2da }
 .avatar .level::after { content:''; position:absolute; bottom:-1px; right:-1px; width:7px; height:7px; border-radius:50%; background:var(--online); border:2px solid var(--side) }
-.avatar .speaking { position:absolute; inset:-3px; border:2px solid var(--online); border-radius:50% }
+.avatar .level { position:absolute; inset:0 }
+.avatar .level::before { content:''; position:absolute; inset:-3px; border:2px solid var(--online); border-radius:50%; opacity:0 }
+.avatar .speaking::before { opacity:1 }
 .avatar .speaking::after { display:none }
 .member:has(:popover-open) .person { background:var(--line); color:var(--text) }
 .member:has(:popover-open) .person svg { color:var(--accent) }
@@ -78,7 +82,7 @@ header>.brand { margin-right:auto }
 @media(max-width:980px) {
   .roomLayout { display:flex; flex-direction:column }
   .stage,.roomPanel { width:100% }
-  .roomPanel { position:static; height:auto; grid-template-rows:auto 220px; gap:12px }
+  .roomPanel { position:static; height:auto; grid-template-rows:auto 226px; gap:12px }
   .peopleCard { container-type:normal }
   .splitter { display:none }
   .camera { max-height:250px; object-fit:contain }

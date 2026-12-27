@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { shortcut } from './playbackControl.ts'
 
-export function useShortcuts(current:number,duration:number,seek:(position:number)=>void,toggle:()=>void,changeVolume:(delta:number)=>void) {
+export function useShortcuts(current:number,duration:number,seek:(position:number,from:number)=>void,toggle:()=>void,changeVolume:(delta:number)=>void) {
   const pending=useRef({position:0,until:0})
   useEffect(()=>{
     function keydown(event:KeyboardEvent) {
@@ -21,7 +21,7 @@ export function useShortcuts(current:number,duration:number,seek:(position:numbe
       else if (typeof action==='object') changeVolume(action.volumeDelta)
       else {
         pending.current={position:action,until:now+350}
-        seek(action)
+        seek(action,base)
       }
     }
     // A mouse click must not turn the next Space into a second click on that control.

@@ -17,6 +17,9 @@ if (process.isMainFrame) {
   window.addEventListener('DOMContentLoaded',()=>{
     document.documentElement.dataset.sofaViewer=''
     document.documentElement.dataset.sofaSettings=''
+    const reportTheme=()=>ipcRenderer.send('viewer-theme',document.documentElement.dataset.theme)
+    new MutationObserver(reportTheme).observe(document.documentElement,{attributeFilter:['data-theme']})
+    reportTheme()
   })
   window.addEventListener('click',async event=>{
     if (!event.isTrusted || !(event.target instanceof Element)) return

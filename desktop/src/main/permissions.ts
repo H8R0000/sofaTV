@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { grants, saveGrants, streams, trusted, type Device } from './media.ts'
 
 type SettingsActions = {
+  theme: (viewer:BrowserWindow)=>string
   changeServer?: (viewer:BrowserWindow)=>void
   updates: ()=>void
   version: ()=>string|undefined
@@ -129,7 +130,7 @@ async function deviceDialog(parent: BrowserWindow, origin: string, approved: Dev
   })
   try {
     await window.loadFile(join(import.meta.dirname, '../windows/devices/index.html'))
-    contents.send('devices', origin, approved, requested,settings.get(),application,!!actions.changeServer,actions.version())
+    contents.send('devices', origin, approved, requested,settings.get(),application,!!actions.changeServer,actions.version(),actions.theme(parent))
     window.show()
     return result
   } catch (error) {

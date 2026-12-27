@@ -1,4 +1,4 @@
-// Запуск после сборки Desktop через electron scripts/check-launcher.cjs.
+// После сборки Desktop: electron scripts/check-launcher.cjs [--tray] [--timeout | --cancel]
 const { app, BrowserWindow, protocol } = require('electron')
 const assert = require('node:assert/strict')
 const { mkdtempSync, writeFileSync } = require('node:fs')
@@ -22,10 +22,20 @@ async function visibleWindow(prefix) {
 }
 
 app.whenReady().then(async () => {
+  const tray = process.argv.includes('--tray')
+  const timeout = process.argv.includes('--timeout')
+  const cancel = process.argv.includes('--cancel')
+  let stalled = timeout || cancel
+  let attempts = 0
   let resume
   const pending = new Promise(resolve => { resume = resolve })
   protocol.handle('https', async request => {
     await pending
+    if (request.url === 'https://first.example/') {
+      attempts++
+      if (attempts === 1) return Response.error()
+      if (stalled) return new Promise(() => {})
+    }
     return new Response('<title>SofaTV</title>', {
       status: request.url.includes('offline.example') ? 503 : 200,
       headers: { 'Content-Type': 'text/html' }
@@ -33,11 +43,41 @@ app.whenReady().then(async () => {
   })
   await import('../dist/main/index.js')
   const splash = await visibleWindow('file:')
+  const [lateResize] = splash.webContents.ipc.listeners('content-height')
   await delay(250)
   assert.ok(await splash.webContents.executeJavaScript(`document.querySelector('#status').offsetWidth > 0 &&
     document.querySelector('form').offsetWidth === 0 &&
     document.querySelector('canvas').getContext('2d').getImageData(118,72,1,1).data[0] === 199`))
   resume()
+  const waiting = () => splash.webContents.executeJavaScript(`
+    document.body.innerText.includes('Попытка 2') && document.querySelector('form').offsetWidth === 0 &&
+    document.body.offsetHeight <= innerHeight + 1`)
+  for (let i = 0; i < 40 && !await waiting(); i++) await delay(50)
+  assert.ok(await waiting(), 'После первой ошибки виден отсчёт до второй попытки')
+  assert.equal(BrowserWindow.getAllWindows().length, 1)
+  if (stalled) {
+    const run = script => splash.webContents.executeJavaScript(script)
+    if (cancel) {
+      for (let i = 0; i < 140 && attempts < 2; i++) await delay(50)
+      assert.equal(attempts, 2)
+      await run('document.querySelector("#cancel").click()')
+    }
+    const ready = () => run('document.querySelector("form").offsetWidth > 0 && !document.querySelector("form button").disabled')
+    for (let i = 0; i < (cancel ? 40 : 1300) && !await ready(); i++) await delay(50)
+    assert.ok(await ready(), 'После отмены или таймаута форма доступна')
+    assert.equal(await run('document.querySelector("input").readOnly'), !cancel)
+    assert.equal(BrowserWindow.getAllWindows().length, 1)
+    stalled = false
+    await run('document.querySelector("form").requestSubmit()')
+  }
+  for (let i = 0; i < 140 && !splash.isDestroyed(); i++) await delay(50)
+  assert.ok(splash.isDestroyed(), 'После восстановления сети заставка закрылась')
+  assert.doesNotThrow(() => lateResize({}, 350))
+  if (!timeout && !cancel) assert.equal(attempts, 2)
+  if (tray && !timeout && !cancel) {
+    assert.ok(!BrowserWindow.getAllWindows().some(w => w.isVisible()), 'Автозапуск оставил кинозал в трее')
+    app.emit('second-instance')
+  }
   let origin = 'https://first.example'
   for (const next of ['https://second.example', 'https://third.example', null]) {
     const viewer = await visibleWindow(origin)

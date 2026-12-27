@@ -1,6 +1,7 @@
 import { useRef, useEffect, useState, type ReactNode } from 'react'
 import { PlayerSettings } from './PlayerSettings'
 import { useShortcuts } from './useShortcuts'
+import { usePlaybackCue } from './usePlaybackCue'
 import { Timeline } from './Timeline'
 import { useVideoSource } from './useVideoSource'
 import { Pause, Play, Volume2, VolumeX, RotateCcw, RotateCw, Download, FolderOpen } from 'lucide-react'
@@ -73,6 +74,7 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle,c
   src:string,movie:Movie,subtitle:SubtitleCode|'',setSubtitle:(code:SubtitleCode|'')=>void
 }) {
   const video = useRef<HTMLVideoElement>(null)
+  const cue=usePlaybackCue()
   const [clicks]=useState(videoClicks)
   useEffect(()=>clicks.cancel,[clicks,state.revision,preparing])
   const adapter = useRef<VideoPlayer | null>(null)
@@ -122,10 +124,13 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle,c
     return ()=>window.clearInterval(timer)
   },[preparing,duration])
 
-  function seek(position: number) {
-    send({type:'seek', position:Math.max(0, Math.min(position, duration))})
+  function seek(position:number,from?:number) {
+    const target=Math.max(0,Math.min(position,duration))
+    if (from!==undefined) cue.jump(from,target)
+    send({type:'seek',position:target})
   }
   function toggle() {
+    cue.show((state.playing || preparing) && !blocked?'pause':'play')
     if (preparing) return send({type:'pause'})
     if (blocked) {
       setBlocked(false)
@@ -143,17 +148,20 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle,c
   useShortcuts(current,duration,seek,toggle,delta=>sound(adjustVolume(volumeRef.current,delta)))
   const shown=drag ?? current
   return <div className="screen mp4">
-    <video {...source.videoProps} playsInline preload="auto" ref={video}
-      onWaiting={e=>{e.currentTarget.playbackRate=1;setWaiting(!e.currentTarget.paused)}}
-      onPlaying={()=>setWaiting(false)} onPause={()=>setWaiting(false)}
-      onEnded={() => { if (state.playing) send({type:'pause'}) }}
-      onClick={() => duration && clicks.single(toggle)}
-      onDoubleClick={event=>void clicks.double(event.currentTarget).catch(()=>{})}>
-      {subtitle && <track key={subtitle} kind="subtitles" label={subtitleName(subtitle)}
-        srcLang={subtitle.split('.')[0]} src={'/video/'+movie.id+'/subtitles/'+subtitle}
-        ref={el=>{if (el) el.track.mode='showing'}}
-        onError={()=>setTrackError(true)}/>}
-    </video>
+    <div className="picture">
+      <video {...source.videoProps} playsInline preload="auto" ref={video}
+        onWaiting={e=>{e.currentTarget.playbackRate=1;setWaiting(!e.currentTarget.paused)}}
+        onPlaying={()=>setWaiting(false)} onPause={()=>setWaiting(false)}
+        onEnded={() => { if (state.playing) send({type:'pause'}) }}
+        onClick={() => duration && clicks.single(toggle)}
+        onDoubleClick={event=>void clicks.double(event.currentTarget).catch(()=>{})}>
+        {subtitle && <track key={subtitle} kind="subtitles" label={subtitleName(subtitle)}
+          srcLang={subtitle.split('.')[0]} src={'/video/'+movie.id+'/subtitles/'+subtitle}
+          ref={el=>{if (el) el.track.mode='showing'}}
+          onError={()=>setTrackError(true)}/>}
+      </video>
+      {cue.indicator}
+    </div>
     {failed ? <p className="notice">Не удалось открыть MP4. Проверьте кодеки файла и попробуйте H.264 / AAC.</p>
       : blocked && <button className="notice primary" onClick={toggle}>Включить просмотр</button>}
     {preparing && !failed && <button className="notice primary" onClick={toggle}>
@@ -166,11 +174,11 @@ function Screen({src,state,send,volumeRef,preparing,movie,subtitle,setSubtitle,c
         drag={drag} setDrag={setDrag} seek={seek}/>
       <div className="row">
         <div className="transport">
-        <button title="Назад на 10 секунд" onClick={() => seek(current-10)}><RotateCcw/></button>
+        <button title="Назад на 10 секунд" disabled={!duration} onClick={() => seek(current-10,current)}><RotateCcw/></button>
         <button title="Пуск или пауза" disabled={!duration && !preparing} onClick={toggle}>
           {(state.playing || preparing) && !blocked ? <Pause fill="currentColor"/> : <Play fill="currentColor"/>}
         </button>
-        <button title="Вперёд на 10 секунд" onClick={() => seek(current+10)}><RotateCw/></button>
+        <button title="Вперёд на 10 секунд" disabled={!duration} onClick={() => seek(current+10,current)}><RotateCw/></button>
         </div>
         <time>{time(shown)} / {time(duration)}</time>
         <div className="preferences">

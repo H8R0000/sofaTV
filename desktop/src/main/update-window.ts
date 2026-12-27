@@ -67,6 +67,7 @@ export function setupUpdates(onVersion: (version?: string) => void) {
     contents.setWindowOpenHandler(() => ({ action: 'deny' }))
     contents.on('will-navigate', event => event.preventDefault())
     contents.ipc.on('content-height', (_, height: number) => {
+      if (panel.isDestroyed()) return
       if (Number.isInteger(height) && height > 0 && height <= 600) panel.setContentSize(420, height)
     })
     contents.ipc.on('check', () => { if (app.isPackaged) void updates.check() })

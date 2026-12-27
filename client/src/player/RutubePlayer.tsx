@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Play, Pause, RotateCcw, RotateCw } from 'lucide-react'
 import { PlayerSettings } from './PlayerSettings'
 import { useShortcuts } from './useShortcuts'
+import { usePlaybackCue } from './usePlaybackCue'
 import { FullscreenButton } from './FullscreenButton'
 import { MiniButton } from './MiniButton'
 import { type Command, type Playback } from '../../../shared/playback.ts'
@@ -18,6 +19,7 @@ export function RutubePlayer({videoId,state,send,children}: {
   videoId:string, state:Playback, send:(command:Command | {type:'title',title:string})=>void
 }) {
   const iframe = useRef<HTMLIFrameElement>(null)
+  const cue=usePlaybackCue()
   const [player] = useState(() => rutubePlayer(message => {
     console.info('[SofaTV → RUTUBE]',message.type,message.data)
     iframe.current?.contentWindow?.postMessage(JSON.stringify(message),origin)
@@ -121,14 +123,23 @@ export function RutubePlayer({videoId,state,send,children}: {
     console.info('[SofaTV · панель]',command.type)
     player.control(command,send)
   }
-  function seek(position:number) {
-    control({type:'seek',position:Math.max(0,Math.min(position,duration || Infinity))})
+  function seek(position:number,from?:number) {
+    const target=Math.max(0,Math.min(position,duration || Infinity))
+    if (from!==undefined) cue.jump(from,target)
+    control({type:'seek',position:target})
   }
-  const toggle=()=>control({type:player.isPlaying()?'pause':'play'})
+  function toggle() {
+    const type=player.isPlaying()?'pause':'play'
+    cue.show(type)
+    control({type})
+  }
   useShortcuts(current,ready ? duration : 0,seek,toggle,player.changeVolume)
   return <div className="screen rutube">
-    <iframe ref={iframe} title="RUTUBE" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen
-      src={origin + '/play/embed/' + videoId + '/?getPlayOptions=duration,title'}/>
+    <div className="picture">
+      <iframe ref={iframe} title="RUTUBE" allow="autoplay; fullscreen; picture-in-picture" allowFullScreen
+        src={origin + '/play/embed/' + videoId + '/?getPlayOptions=duration,title'}/>
+      {cue.indicator}
+    </div>
     <div className="controls">
       {status && <small role="status">{status}</small>}
       <input data-timeline type="range" min="0" max={duration} step="0.1" value={drag ?? current}
@@ -138,11 +149,11 @@ export function RutubePlayer({videoId,state,send,children}: {
         onPointerCancel={() => setDrag(null)}
         onKeyUp={e => {if (drag !== null) seek(Number(e.currentTarget.value));setDrag(null)}}/>
       <div className="row">
-        <button disabled={!ready} title="Назад на 10 секунд" onClick={()=>seek(current-10)}><RotateCcw/></button>
+        <button disabled={!ready} title="Назад на 10 секунд" onClick={()=>seek(current-10,current)}><RotateCcw/></button>
         <button disabled={!ready} title="Общий пуск или пауза" onClick={toggle}>
           {isPlaying ? <Pause/> : <Play/>}
         </button>
-        <button disabled={!ready} title="Вперёд на 10 секунд" onClick={()=>seek(current+10)}><RotateCw/></button>
+        <button disabled={!ready} title="Вперёд на 10 секунд" onClick={()=>seek(current+10,current)}><RotateCw/></button>
         <time>{clock(drag ?? current)} / {duration ? clock(duration) : '–:–'}</time>
         <PlayerSettings ready={ready} sync={()=>align(true)}>{children}</PlayerSettings>
         <MiniButton/>

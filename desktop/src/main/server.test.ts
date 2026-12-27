@@ -3,7 +3,56 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { address, connect, savedAddress, startup, developmentOrigin } from './server.ts'
+import { address, autoConnect, connect, savedAddress, startup, developmentOrigin } from './server.ts'
+
+test('автовход ждёт сеть и прекращает попытки сразу после успеха', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+  const starts: number[] = []
+  const progress: number[][] = []
+  const result = autoConnect(new AbortController().signal, async () => {
+    starts.push(Date.now())
+    return starts.length === 3 ? 'connected' : 'failed'
+  }, (attempt, delay) => progress.push([attempt, delay]))
+  for (const count of [1, 2]) {
+    await new Promise(resolve => setImmediate(resolve))
+    t.mock.timers.tick(4999)
+    assert.equal(starts.length, count)
+    t.mock.timers.tick(1)
+  }
+  assert.equal(await result, 'connected')
+  assert.deepEqual(starts, [0, 5000, 10000])
+  assert.deepEqual(progress, [[2, 5000], [2, 0], [3, 5000], [3, 0]])
+})
+
+test('минутный лимит автовхода включает паузы и медленные загрузки', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'] })
+  const limits: number[] = []
+  const result = autoConnect(new AbortController().signal, async timeout => {
+    limits.push(timeout)
+    t.mock.timers.tick(timeout)
+    return 'failed'
+  }, () => {})
+  for (let i = 0; i < 2; i++) {
+    await new Promise(resolve => setImmediate(resolve))
+    t.mock.timers.tick(5000)
+  }
+  assert.equal(await result, 'failed')
+  assert.deepEqual(limits, [20000, 20000, 10000])
+  assert.equal(Date.now(), 60000)
+})
+
+test('отмена во время паузы не открывает старый сервер', async () => {
+  const controller = new AbortController()
+  let attempts = 0
+  const result = autoConnect(controller.signal, async () => {
+    attempts++
+    return 'failed'
+  }, () => {})
+  await new Promise(resolve => setImmediate(resolve))
+  controller.abort()
+  assert.equal(await result, 'cancelled')
+  assert.equal(attempts, 1)
+})
 
 test('локальный Vite открывается только при явном запуске из исходников', () => {
   const flag = ['--local-dev']

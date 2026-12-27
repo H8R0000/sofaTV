@@ -4,6 +4,7 @@ import type { Snapshot } from '../../../shared/playback.ts'
 import { Downloads } from '../downloads/Downloads'
 import { Home } from './Home'
 import { Storage } from './Storage'
+import { IconButton } from '../ui/IconButton'
 type Props = {
   room: Snapshot
   tab: string
@@ -40,7 +41,7 @@ export function Dashboard({room,tab,revision,upload,progress,refresh,prioritize,
         <h1>{library?'Медиатека':tab==='downloads'?'Загрузки':'История'}</h1>
         {tab!=='history' && <Storage revision={revision+room.movies.length}/>}
         {library && <>
-          <button popoverTarget="libraryMore" title="Ещё" aria-label="Ещё"><Ellipsis size={20}/></button>
+          <IconButton popoverTarget="libraryMore" label="Ещё"><Ellipsis size={20}/></IconButton>
           <LibraryMenu id="libraryMore">
             <a href="#/history"><History size={17}/>История</a>
             <button onClick={refresh}><RefreshCw size={17}/>Обновить список</button>

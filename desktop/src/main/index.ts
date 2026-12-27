@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, Menu, nativeImage, screen, session, Tray } 
 import { preferences, shouldHide } from './preferences.ts'
 import { join } from 'node:path'
 import { mkdirSync } from 'node:fs'
-import { address, connect, startup, developmentOrigin } from './server.ts'
+import { address, autoConnect, connect, startup, developmentOrigin, loadTimeout } from './server.ts'
 import { setupMedia } from './permissions.ts'
 import { setupUpdates } from './update-window.ts'
 
@@ -33,13 +33,15 @@ async function start() {
   if (installed && settings.get().login && !app.getLoginItemSettings().launchItems.some(item=>item.name===loginName)) {
     register(true)
   }
+  const themes=new WeakMap<BrowserWindow,string>()
   const media = setupMedia(session.defaultSession, join(app.getPath('userData'), 'permissions.json'),settings,{
+    theme:viewer=>themes.get(viewer) ?? 'blueberry',
     changeServer:local ? undefined : changeServer,
     updates:()=>void openUpdates(),
     version:()=>available
   })
   let quitting=false
-  let hidden=installed && process.argv.includes('--tray')
+  let hidden=process.argv.includes('--tray')
   let tray:Tray|undefined
   app.on('before-quit',()=>{quitting=true})
   app.on('will-quit',()=>tray?.destroy())
@@ -121,6 +123,11 @@ async function start() {
       return viewer===currentViewer && event.senderFrame===contents.mainFrame &&
         URL.parse(contents.getURL())?.origin===origin
     }
+    // Первая тема приходит при загрузке страницы, до назначения currentViewer.
+    contents.ipc.on('viewer-theme',(event,theme)=>{
+      if (event.senderFrame!==contents.mainFrame || URL.parse(contents.getURL())?.origin!==origin) return
+      if (typeof theme==='string' && ['classic','blueberry','lagoon','mandarin','sakura'].includes(theme)) themes.set(viewer,theme)
+    })
     contents.ipc.on('open-settings',event=>{
       if (fromViewer(event)) void media.settings(viewer,true)
     })
@@ -158,8 +165,11 @@ async function start() {
       webPreferences: { ...webPreferences, preload: join(import.meta.dirname, '../windows/launcher/preload.cjs') }
     })
     launcher = window
+    let connection: AbortController | undefined
+    let automatic: string | undefined
     handleClose(window)
     window.on('closed', () => {
+      connection?.abort()
       launcher = undefined
       if (!currentViewer && !quitting) app.quit()
     })
@@ -168,6 +178,7 @@ async function start() {
     contents.on('will-navigate', event => event.preventDefault())
     contents.ipc.on('updates', openUpdates)
     contents.ipc.on('content-height', (_, height: number) => {
+      if (window.isDestroyed()) return
       if (Number.isInteger(height) && height >= 260 && height <= 640) window.setContentSize(528, height)
     })
     contents.ipc.handle('startup', (_,icon:string) => {
@@ -178,27 +189,41 @@ async function start() {
         tray?.destroy()
         tray=undefined
       }
-      if (!hidden) window.show()
-      contents.send('version', available)
-      if (currentOrigin) return { value: currentOrigin, auto: false }
-      return startup(file, app.isPackaged
+      const initial = currentOrigin ? { value: currentOrigin, auto: false } : startup(file, app.isPackaged
         ? join(process.resourcesPath, 'desktop-server.txt')
         : join(import.meta.dirname, '../../../.local-bin/desktop-server.txt'))
+      if (initial.auto) automatic = initial.value
+      if (!hidden) window.show()
+      else if (initial.auto) window.showInactive()
+      contents.send('version', available)
+      return initial
     })
-    let busy = false
+    contents.ipc.on('cancel-connect', () => {
+      hidden = false
+      connection?.abort()
+    })
     contents.ipc.handle('connect', async (_, value: string) => {
-      if (busy || typeof value !== 'string') return 'invalid'
-      busy = true
+      if (connection || typeof value !== 'string') return 'invalid'
+      const auto = value === automatic
+      automatic = undefined
+      connection = new AbortController()
+      const { signal } = connection
       try {
-        return await openViewer(window, value)
+        if (!auto) {
+          hidden = false
+          return await openViewer(window, value, signal, loadTimeout)
+        }
+        return await autoConnect(signal,
+          timeout => openViewer(window, value, signal, timeout),
+          (number, delay) => contents.send('retry', number, delay))
       } finally {
-        busy = false
+        connection = undefined
       }
     })
     return window.loadFile(join(import.meta.dirname, '../windows/launcher/index.html'))
   }
 
-  async function openViewer(source: BrowserWindow, value: string) {
+  async function openViewer(source: BrowserWindow, value: string, signal: AbortSignal, timeout: number) {
     let viewer: BrowserWindow | undefined
     const result = await connect(file, value, async origin => {
       const window = createViewer(origin)
@@ -206,12 +231,16 @@ async function start() {
       const contents = window.webContents
       let status = 0
       contents.on('did-navigate', (_, _url, code) => { status = code })
-      const timer = setTimeout(() => contents.stop(), 20000)
+      const stop = () => contents.stop()
+      const timer = setTimeout(stop, timeout)
+      signal.addEventListener('abort', stop)
       try {
         await window.loadURL(origin)
+        signal.throwIfAborted()
         return { status, url: contents.getURL(), title: contents.getTitle() }
       } finally {
         clearTimeout(timer)
+        signal.removeEventListener('abort', stop)
       }
     })
     if (source.isDestroyed() || !viewer || result === 'failed' || result === 'invalid') {

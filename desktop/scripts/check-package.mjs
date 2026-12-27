@@ -14,6 +14,7 @@ const manifest = JSON.parse(extractFile(archive, 'package.json').toString())
 assert.equal(manifest.main, 'dist/main/index.js')
 assert.ok(files.includes(manifest.main))
 assert.ok(files.includes('dist/assets/lake.js'))
+assert.ok(files.includes('dist/assets/palette.css'))
 assert.ok(files.includes('dist/windows/launcher/scene.js'))
 for (const name of ['media.js', 'server.js', 'permissions.js', 'preferences.js', 'updates.js', 'update-window.js']) {
   assert.ok(files.includes('dist/main/' + name), name)

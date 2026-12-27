@@ -1,11 +1,56 @@
-.puppyRun { position:fixed; inset:6px 6px 6px calc(var(--nav-width) + 6px); pointer-events:none }
+.puppyRun { position:fixed; inset:6px 6px 10px calc(var(--nav-width) + 6px); pointer-events:none; container-type:size }
+.puppyRun::before {
+  content:""; position:absolute; inset:auto -6px -10px; height:18px;
+  background:
+    repeating-linear-gradient(90deg,transparent 0 109px,#12091742 109px 111px) 0 0/100% 8px no-repeat,
+    repeating-linear-gradient(90deg,transparent 0 109px,#12091742 109px 111px) 49px 9px/100% 9px repeat-x,
+    linear-gradient(#ffc99030 2px,transparent 2px 8px,#140b183d 8px 10px,#ffc99018 10px 11px,transparent 11px),
+    color-mix(in srgb,var(--side) 78%,#b77a57);
+  box-shadow:0 -2px #160e1a33;
+}
+.puppyBed,.puppyBowl { position:absolute; bottom:0; image-rendering:pixelated; filter:drop-shadow(0 3px #19091b55) }
+.puppyBed { right:12px; width:112px; height:44px; background:url('./bed.svg') }
+.puppyBowl,.puppyBowl:hover { right:128px; width:48px; height:44px; padding:0; background:url('./bowl.svg') bottom no-repeat; pointer-events:auto }
+.puppyBowl::after { content:""; position:absolute; bottom:16px; left:10px; width:28px; background:url('./food.svg') bottom }
+.puppyBowl[data-food=full]::after { height:12px }
+.puppyBowl[data-food=low]::after { height:6px }
+.puppyBowl[aria-disabled=true] { pointer-events:none }
+.puppyBowl:hover,.puppyBowl:focus-visible { filter:brightness(1.15) drop-shadow(0 3px #19091b55) }
+.puppyBed.target,.puppyBowl.target { filter:brightness(1.2) drop-shadow(0 -2px 0 var(--accent)) }
+@container (width < 260px) or (height < 100px) {
+  .puppyBed { display:none }
+  .puppyBowl,.puppyBowl:hover { right:12px }
+}
+@container (width < 144px) or (height < 80px) { .puppyBowl { display:none } }
+.puppyShadow { position:absolute; left:10px; bottom:-1px; width:60px; height:7px; background:#1b0b1c88; border-radius:50% }
 .puppyRun .puppy { position:absolute; bottom:0; left:0; touch-action:none; cursor:grab }
 .puppyRun .puppy:active { cursor:grabbing }
 .puppyDock { display:flex; justify-content:center; margin:auto 0 6px }
 .puppy { display:block; padding:0; width:min(80px,100%); aspect-ratio:1; pointer-events:auto; user-select:none }
 .puppy:hover { background:transparent }
 .puppy canvas { display:block; width:100%; height:100%; image-rendering:pixelated; pointer-events:none }
-.dashboard:has(.puppyRun) .workspace { padding-bottom:92px }
+.dashboard:has(.puppyRun) {
+  height:100dvh;
+  grid-template-rows:minmax(0,1fr) 120px;
+}
+.dashboard:has(.puppyRun)>.navigation { grid-row:1/-1 }
+.dashboard:has(.puppyRun)>.workspace {
+  min-height:0;
+  overflow:auto;
+  scrollbar-gutter:stable;
+}
+.dashboard:has(.puppyRun)::after {
+  content:""; grid-column:2/-1; grid-row:-2/-1;
+  background:linear-gradient(to bottom,var(--base),color-mix(in srgb,var(--side) 80%,var(--wash)));
+  border-top:1px solid var(--line);
+  pointer-events:none;
+}
+@media(min-width:981px) {
+  .dashboard:has(.puppyRun)>.presencePanel { height:100% }
+}
+@media(max-width:980px) {
+  .dashboard:has(.puppyRun):has(>.presencePanel) { grid-template-rows:auto minmax(0,1fr) 120px }
+}
 .navigation:where(:has(.puppyRun)) { z-index:4 }
 @media(max-width:890px) {
   .navigation:not(.compact) .puppyRun { display:none }

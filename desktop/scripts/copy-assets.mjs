@@ -17,6 +17,7 @@ for (const asset of ['owl16.svg', 'owl44.svg', 'fonts/plex400.ttf', 'fonts/plex6
   copy(join('../client/public', asset), join('dist/assets', asset))
 }
 
+copy('../client/src/app/palette.css','dist/assets/palette.css')
 const scene = readFileSync('../client/src/app/lake.ts', 'utf8')
 const compilerOptions = { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext }
 writeFileSync('dist/assets/lake.js', ts.transpileModule(scene, {compilerOptions}).outputText)

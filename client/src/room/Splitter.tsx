@@ -1,5 +1,5 @@
 ﻿import { useLayoutEffect, useRef } from 'react'
-import { dragPanes, paneSize, sidebarWidth, type Pane } from './room.ts'
+import { dragPanes, paneSize, sidebarWidth, navigationMax, type Pane } from './room.ts'
 
 type Target=Pane|'corner'
 const panes:Pane[]=['sidebar','chat']
@@ -19,8 +19,11 @@ function resize(handle:HTMLElement,pane:Pane,value?:number) {
   const desired=value ?? Number(localStorage.getItem(storageKey(handle,pane)))
   if (nav && handle.classList.contains('navResize')) {
     const min=220
-    const max=Math.min(420,Math.floor(parent.clientWidth*.35))
-    if (value===undefined && !desired) parent.style.removeProperty('--navigation')
+    const max=navigationMax(parent.clientWidth,matchMedia('(min-width:981px)').matches)
+    if (value===undefined && !desired) {
+      if (max<250) parent.style.setProperty('--navigation',max+'px')
+      else parent.style.removeProperty('--navigation')
+    }
     else parent.style.setProperty('--navigation',Math.max(min,Math.min(max,Math.round(desired)))+'px')
     handle.setAttribute('aria-valuemin',String(min))
     handle.setAttribute('aria-valuemax',String(max))
@@ -30,7 +33,7 @@ function resize(handle:HTMLElement,pane:Pane,value?:number) {
   const total=vertical ? parent.clientWidth-(nav?.offsetWidth ?? 0) : parent.clientHeight
   if (!total) return
   const size=value!==undefined ? paneSize(pane,value,total,!!nav) :
-    vertical ? sidebarWidth(total,desired,!!nav) : paneSize(pane,desired || Math.min(220,total*0.31),total)
+    vertical ? sidebarWidth(total,desired,!!nav) : paneSize(pane,desired,total)
   parent.style.setProperty('--'+pane,size+'px')
   handle.setAttribute('aria-valuemin',String(paneSize(pane,0,total,!!nav)))
   handle.setAttribute('aria-valuemax',String(paneSize(pane,total,total,!!nav)))
@@ -56,13 +59,20 @@ export function Splitter({pane,navigation=false}:{pane:Pane,navigation?:boolean}
   useLayoutEffect(()=>{
     const el=ref.current!
     resize(el,pane)
-    const observer=new ResizeObserver(()=>{
+    let pending=0
+    const update=()=>{
+      pending=0
       if (!el.classList.contains('dragging')) resize(el,pane)
+    }
+    const inRoom=!!el.closest('.roomLayout')
+    const observer=new ResizeObserver(()=>{
+      if (inRoom) update()
+      else if (!pending) pending=requestAnimationFrame(update)
     })
     observer.observe(el.parentElement!)
     const nav=el.parentElement!.querySelector(':scope > .navigation')
-    if (nav && !navigation) observer.observe(nav)
-    return ()=>observer.disconnect()
+    if (nav) observer.observe(nav)
+    return ()=>{observer.disconnect();cancelAnimationFrame(pending)}
   },[pane,navigation])
 
   return <div ref={ref} className={'splitter '+(navigation?'navResize':pane)} role="separator" tabIndex={0}
