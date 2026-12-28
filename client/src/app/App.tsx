@@ -42,8 +42,12 @@ export function App() {
   }, [])
   const [error, setError] = useState('')
   const voice=useRef<VoiceActions>(null)
-  const {room, signal, socket, send} = useRoom(setError,tab==='library',reason=>voice.current?.denied(reason))
-  const dial=(target:string)=>voice.current?.dial(target)
+  const {room, profiles, rename, signal, socket, send} = useRoom(setError,tab==='library',reason=>voice.current?.denied(reason))
+  const profileActions={
+    dial:(target:string)=>voice.current?.dial(target),
+    originalName:(id:string)=>profiles?.find(person=>person.id===id)?.name,
+    rename
+  }
   useEffect(()=>{
     if (room) send({type:'viewing',enabled:watching})
   },[watching,room?.self])
@@ -116,7 +120,7 @@ export function App() {
       remote={room.remoteProfile ?? (!!room.profileId && room.profileId!==room.self)}/>
       : !watching ? catalog
       : <div className="roomLayout">
-        <RoomPanel room={room} send={send} people={setPeople} dial={dial}/>
+        <RoomPanel room={room} send={send} people={setPeople} actions={profileActions}/>
         <Splitter pane="sidebar"/>
         {room.presenter ? <section key="live" className="stage" ref={setStage}/>
         : !selected ? <EmptyRoom room={room} send={send} link={openLink} progress={progress} voicePanel={setStage}/>
@@ -139,6 +143,6 @@ export function App() {
       {error && <p role="alert">{error}</p>}
     </Dialog>}
     </div>
-    {!watching && room.presence && <PresencePanel room={room} library={tab==='library'} dial={dial}/>}
+    {!watching && room.presence && <PresencePanel room={room} actions={profileActions}/>}
   </main>
 }

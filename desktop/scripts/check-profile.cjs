@@ -52,7 +52,21 @@ app.whenReady().then(async () => {
   const viewer = await waitFor(() => BrowserWindow.getAllWindows().find(w => w.isVisible() && w.webContents.getURL().startsWith('https:')))
   const run = script => viewer.webContents.executeJavaScript(script)
   await waitFor(() => run('!!document.querySelector(".profile")'))
+  const windows=process.platform==='win32'
+  const titleHeight=()=>run('document.querySelector(".sofaTitleBar")?.offsetHeight ?? 0')
+  if (windows) {
+    assert.ok(await run('navigator.windowControlsOverlay?.visible'),'Кнопки Windows встроены в кинозал')
+    assert.ok(await run(`(() => {
+      const bar=document.querySelector('.sofaTitleBar')
+      const nav=document.querySelector('.navigation').getBoundingClientRect()
+      return bar?.textContent==='SofaTV' && getComputedStyle(bar).appRegion==='drag' &&
+        nav.top===bar.offsetHeight && nav.top>=navigator.windowControlsOverlay.getTitlebarAreaRect().height &&
+        Math.abs(nav.bottom-innerHeight)<=1
+    })()`),'Заголовок перемещает окно и не перекрывает меню')
+  }
   assert.equal(await run('document.querySelector(".profile").textContent'), 'Кот')
+  await run(`document.querySelector('a[href="#/library"]').click()`)
+  await waitFor(()=>run('!!document.querySelector("#libraryMore")'))
   const message = () => run('document.querySelector(".navVoice")?.textContent')
   const first = await message()
   const brand = await run('[document.title,document.querySelector(".brand").textContent]')
@@ -67,7 +81,7 @@ app.whenReady().then(async () => {
   await delay(150)
   assert.ok(!await hint(),'При быстром наведении подсказка не появляется')
   assert.equal(await run(`document.querySelector('${mic}').title`),'','Нет второй подсказки браузера')
-  await waitFor(async()=>await hint()==='Выключить микрофон')
+  await waitFor(async()=>await hint()==='Включить микрофон')
   assert.ok(await run(`document.querySelector('.buttonHint').getBoundingClientRect().right<=
     document.querySelector('.navigation').getBoundingClientRect().right`),'Подсказка остаётся в меню')
   viewer.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'})
@@ -79,7 +93,7 @@ app.whenReady().then(async () => {
   viewer.webContents.sendInputEvent({type:'keyDown',keyCode:'Tab'})
   viewer.webContents.sendInputEvent({type:'keyUp',keyCode:'Tab'})
   await waitFor(()=>run(`document.activeElement.matches('${mic}:focus-visible')`))
-  await waitFor(async()=>await hint()==='Выключить микрофон')
+  await waitFor(async()=>await hint()==='Включить микрофон')
   viewer.webContents.sendInputEvent({type:'mouseMove',...await center('.navHead button')})
   await waitFor(()=>run('Array.from(document.querySelectorAll(".buttonHint"),el=>el.textContent).includes("Свернуть меню")'))
   assert.equal(await run('document.querySelectorAll(".buttonHint").length'),1,'По одной подсказке при смене способа ввода')
@@ -88,12 +102,8 @@ app.whenReady().then(async () => {
   const motion=await run('matchMedia("(prefers-reduced-motion: no-preference)").matches')
   assert.equal(await run('getComputedStyle(document.querySelector("#libraryMore")).animationName'),motion?'menuIn':'none')
   await run('document.querySelector("#libraryMore").hidePopover()')
-  await run('window.setPeople([{id:"a",name:"Кот",status:"library"}])')
-  await waitFor(() => run('document.querySelector(".presencePanel canvas")?.offsetWidth > 0'))
-  const pixel = () => run('document.querySelector(".lake").getContext("2d").getImageData(144,72,1,1).data[0]')
-  const single = await pixel()
   await run('window.setPeople([{id:"a",name:"Кот",status:"library"},{id:"b",name:"Лиса",status:"online"}])')
-  await waitFor(async () => await pixel() !== single)
+  await waitFor(()=>run('!!document.querySelector(".presencePanel")'))
   const divider = '.dashboard > .splitter.sidebar'
   const panelWidth = () => run('document.querySelector(".presencePanel").offsetWidth')
   const startWidth = await panelWidth()
@@ -137,7 +147,7 @@ app.whenReady().then(async () => {
   await waitFor(()=>run('!document.querySelector(".presencePanel").classList.contains("scrolling")'))
   await run('document.querySelector(".presencePanel").scrollTop=0')
   await run('document.querySelector(".presencePanel button").click()')
-  await waitFor(() => run('!document.querySelector(".lake")'))
+  await waitFor(() => run('!!document.querySelector(".presencePanel.folded")'))
   assert.equal(await run(`document.querySelector('${divider}')?.offsetWidth || 0`),0)
   await run('document.querySelector(".presencePanel button").click()')
   const loaded = require('node:events').once(viewer.webContents, 'did-finish-load')
@@ -198,6 +208,8 @@ app.whenReady().then(async () => {
   for (const theme of ['blueberry','classic','aurora','lagoon','mandarin','sakura']) {
     const compact=theme==='sakura'
     await run(`document.documentElement.dataset.theme='${theme}'`)
+    if (windows) assert.ok(await run(`getComputedStyle(document.querySelector(".sofaTitleBar")).backgroundColor===
+      getComputedStyle(document.querySelector(".navigation")).backgroundColor`),'Фон заголовка совпадает с меню')
     if (compact) await run('document.querySelector(".navHead button").click()')
     await waitFor(() => run('document.querySelector(".navigation").classList.contains("compact") === ' + compact))
     if (compact) await waitFor(async()=>await navWidth()===60)
@@ -222,7 +234,7 @@ app.whenReady().then(async () => {
       updates.close()
     } else panel.close()
     await waitFor(()=>panel.isDestroyed())
-    assert.equal(await run('location.hash'), '')
+    assert.equal(await run('location.hash'), '#/library')
   }
   await run('delete document.documentElement.dataset.sofaSettings')
   assert.equal(await run('document.querySelector("button[data-settings]").offsetWidth'), 0, 'В браузере нет кнопки Desktop')
@@ -273,6 +285,7 @@ app.whenReady().then(async () => {
   const full = script => viewer.webContents.executeJavaScript(script, true)
   await full('document.querySelector(".roomLayout").requestFullscreen()')
   await waitFor(() => run('!!document.fullscreenElement'))
+  assert.equal(await titleHeight(),0,'В полном экране нет заголовка')
   await run('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
   const width = () => run('document.querySelector(".roomPanel").offsetWidth')
   const before = await width()
@@ -321,7 +334,10 @@ app.whenReady().then(async () => {
   const mini=await center('button[data-mini]')
   for (const type of ['mouseDown','mouseUp']) viewer.webContents.sendInputEvent({type,button:'left',clickCount:1,...mini})
   await waitFor(()=>viewer.isAlwaysOnTop() && run('document.documentElement.hasAttribute("data-mini") && innerWidth<500'))
-  assert.ok(await run('Math.abs(beforeMini.offsetHeight-innerHeight)<=1'),'Видео занимает мини-окно')
+  const barHeight=await titleHeight()
+  if (windows) assert.ok(barHeight>0,'Мини-окно можно перемещать за заголовок')
+  assert.ok(await run(`Math.abs(beforeMini.offsetHeight+${barHeight}-innerHeight)<=1 &&
+    document.querySelector("button[data-mini]").getBoundingClientRect().top>=${barHeight}`),'Видео занимает мини-окно под заголовком')
   viewer.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'})
   viewer.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'})
   await waitFor(()=>!viewer.isAlwaysOnTop() && run('!document.documentElement.hasAttribute("data-mini") && innerWidth>980'))
@@ -334,7 +350,7 @@ app.whenReady().then(async () => {
   assert.ok(viewer.isDestroyed())
   assert.equal(await launcher.webContents.executeJavaScript('document.querySelector("input").value'),'https://sofa.example')
   clearTimeout(timeout)
-  console.log('Профиль, настройки Desktop, управление плеером, мини-окно, панели и чат проверены')
+  console.log('Заголовок окна, профиль, настройки Desktop, управление плеером, мини-окно, панели и чат проверены')
   app.quit()
 }).catch(error => {
   console.error(error)

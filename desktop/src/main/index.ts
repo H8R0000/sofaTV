@@ -95,8 +95,12 @@ async function start() {
   })
 
   function createViewer(origin: string) {
+    const windows=process.platform==='win32'
+    const controls={color:'#00000000',symbolColor:'#fff7fd',height:30}
     const viewer = new BrowserWindow({
       width: 1280, height: 820, show: false, backgroundColor: '#171620',
+      titleBarStyle:windows ? 'hidden' : 'default',
+      titleBarOverlay:windows ? controls : false,
       webPreferences:{...webPreferences,preload:join(import.meta.dirname,'../windows/viewer/preload.cjs')}
     })
     const contents = viewer.webContents
@@ -126,7 +130,9 @@ async function start() {
     // Первая тема приходит при загрузке страницы, до назначения currentViewer.
     contents.ipc.on('viewer-theme',(event,theme)=>{
       if (event.senderFrame!==contents.mainFrame || URL.parse(contents.getURL())?.origin!==origin) return
-      if (typeof theme==='string' && ['classic','blueberry','aurora','lagoon','mandarin','sakura'].includes(theme)) themes.set(viewer,theme)
+      if (typeof theme!=='string' || !['classic','blueberry','aurora','lagoon','mandarin','sakura'].includes(theme)) return
+      themes.set(viewer,theme)
+      if (windows) viewer.setTitleBarOverlay({symbolColor:theme==='sakura' ? '#321f34' : controls.symbolColor})
     })
     contents.ipc.on('open-settings',event=>{
       if (fromViewer(event)) void media.settings(viewer,true)

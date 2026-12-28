@@ -2,7 +2,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sofaPose } from '../app/lake.ts'
 import { owlReaction } from './livingRoom.ts'
-import { dialTargets, pageFor, autoJoin, micMuted, callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall, presenceLabel, roomPeople, catalogTab, sidebarWidth, couchScene, navigationMax } from './room.ts'
+import { dialTargets, pageFor, autoJoin, micMuted, callAction, callPing, paneSize, dragPanes, signalBars, canJoinCall, presenceLabel, roomPeople, catalogTab, sidebarWidth, couchScene, navigationMax, withNicknames } from './room.ts'
+
+test('личное имя различает тёзок в списке, звонке и чате и не меняет исходные данные',()=>{
+  const state={
+    self:'one',profileId:'a',members:['one','two','three'],names:['Я','Соня','Соня'],
+    presence:[{id:'a',name:'Я',status:'room' as const},{id:'b',name:'Соня',status:'call' as const,callId:'two'},
+      {id:'c',name:'Соня',status:'library' as const}],
+    chat:[{id:1,author:'old',name:'Соня',text:'Привет',profileId:'b'},{id:2,author:'three',name:'Соня',text:'Привет'}]
+  }
+  const result=withNicknames(state,id=>id==='b'?'Солнышко':id==='a'?'Нельзя':null)
+  assert.deepEqual(result.presence?.map(p=>p.name),['Я','Солнышко','Соня'])
+  assert.deepEqual(result.names,['Я','Солнышко','Соня'])
+  assert.deepEqual(result.chat.map(line=>line.name),['Солнышко','Соня'])
+  assert.deepEqual(withNicknames(state,()=>null),state)
+  assert.equal(state.presence[1].name,'Соня')
+  assert.equal(state.chat[0].name,'Соня')
+})
 
 test('совушка радуется после полёта попкорна, при уменьшении движения сразу видна поза',()=>{
   assert.equal(owlReaction('feed',.3)?.happy,false)

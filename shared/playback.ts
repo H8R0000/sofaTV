@@ -31,7 +31,7 @@ export type Snapshot = {
   roomId:string|null, rooms:{id:string,name:string,count:number,current?:string|null}[], created?:string
   voice:string[]
   presenter?:string|null
-  chat:{id:number,author:string,name:string,text:string,avatar?:number}[]
+  chat:{id:number,author:string,profileId?:string,name:string,text:string,avatar?:number}[]
 }
 
 export function localPlayback(state:Playback, serverNow:number, now:number):Playback {

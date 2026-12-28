@@ -519,6 +519,27 @@ test('local browser tabs share one presence while independent browsers can use t
   assert.deepEqual((await both).presence?.map(p=>p.name),['Кот','Кот'])
 })
 
+test('личное имя можно привязать к профилю после переподключения и к автору в чате',async t=>{
+  const {connect,app}=await setup(t)
+  const browser='d'.repeat(32)
+  const open=()=>connect(headers,'main&browser='+browser)
+  const a=await open()
+  const b=await connect()
+  const closed=b.next()
+  const [first]=app.websocketServer.clients
+  first.terminate()
+  await closed
+  const again=await open()
+  assert.notEqual(again.snapshot.self,a.snapshot.self)
+  assert.equal(again.snapshot.profileId,a.snapshot.profileId)
+  assert.ok(!JSON.stringify(again.snapshot).includes(browser))
+  const message=b.next()
+  again.send({type:'chat',text:'Привет',profileId:b.snapshot.profileId})
+  const line=(await message).chat[0]
+  assert.equal(line.author,again.snapshot.self)
+  assert.equal(line.profileId,a.snapshot.profileId)
+})
+
 test('presence keeps legacy local windows separate and derives activity from the room',{timeout:4000},async t=>{
   const {connect}=await setup(t)
   const spoof={...headers,'tailscale-user-login':'same@example.org'}

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { createHash } from 'node:crypto'
 import { applyCommand, type Snapshot } from '../../shared/playback.ts'
 import { changeAmbience } from '../../shared/ambience.ts'
 import { rutubeId } from '../../shared/sources.ts'
@@ -83,8 +84,9 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
     const token=request.query.browser
     const browser=!profileFolder && typeof token==='string' && /^[a-f0-9]{32}$/.test(token) ? token : undefined
     const existing=browser ? [...sessions.values()].find(s=>s.browser===browser)?.profile : undefined
+    const localId=browser ? createHash('sha256').update('SofaTV profile:'+browser).digest('hex') : self
     const {key,profile}=existing ? {key:undefined,profile:existing}
-      : profiles.connect(request.headers['tailscale-user-login'],browser ? crypto.randomUUID() : self,fallback)
+      : profiles.connect(request.headers['tailscale-user-login'],localId,fallback)
     const session={self,r,profile,browser,idle:false,library:false}
     sessions.set(socket,session)
     socket.on('pong',()=>waiting.delete(socket))
@@ -187,7 +189,7 @@ export function registerRoomSocket(app: FastifyInstance, store: ReturnType<typeo
       if (input.type==='chat' && 'text' in input && typeof input.text==='string') {
         const text=input.text.trim()
         if (!text || text.length>500) return
-        chat.push({id:++sequence,author:self,name:profile.name,avatar:profile.avatar,text})
+        chat.push({id:++sequence,author:self,profileId:profile.id,name:profile.name,avatar:profile.avatar,text})
         if (chat.length>50) chat.shift()
         return broadcast(r)
       }

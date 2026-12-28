@@ -1,28 +1,20 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { ArrowDown, MessageCircle, Send, Users } from 'lucide-react'
+import { ArrowDown, MessageCircle, Send } from 'lucide-react'
 import type { Snapshot } from '../../../shared/playback.ts'
 import { Splitter } from './Splitter'
 import { Avatar } from '../app/Appearance'
-import { roomPeople, presenceLabel } from './room.ts'
-import { CallButton, type Dial } from './CallInvite'
+import { roomPeople } from './room.ts'
+import { PresenceHeading, PresenceRow, type ProfileActions } from '../app/PresenceRow'
 
-export function RoomPanel({room,send,people,dial}:{room:Snapshot,send:(message:object)=>void,people:(node:HTMLDivElement|null)=>void,dial:Dial}) {
+export function RoomPanel({room,send,people,actions}:{room:Snapshot,send:(message:object)=>void,people:(node:HTMLDivElement|null)=>void,actions:ProfileActions}) {
   const roster=room.presence && roomPeople(room.presence)
   const movie=room.movies.find(m=>m.id===room.current)
   return <aside className="roomPanel">
     <section className="peopleCard">
-      <h2><Users size={17}/>{roster?'В сети':'В звонке'} <span>{roster?.count ?? room.voice.length}</span></h2>
+      <PresenceHeading label={roster?'В сети':'В звонке'} count={roster?.count ?? room.voice.length}/>
       <div className="roomDevices" ref={people}/>
-      {roster?.online.map(person=>{
-        const label=presenceLabel(person.status,person.watching,movie?.title)
-        return <div key={person.id} className="member presenceRow" title={person.name+' · '+label}>
-          <Avatar id={person.avatar} name={person.name}><i data-status={person.status}/></Avatar>
-          <div><strong>{person.name}{person.id===room.profileId && <em>вы</em>}</strong>
-            <small>{label}</small>
-          </div>
-          <CallButton room={room} person={person} dial={dial}/>
-        </div>
-      })}
+      {roster?.online.map(person=><PresenceRow key={person.id} room={room} person={person}
+        movie={movie?.title} actions={actions} inRoom/>)}
     </section>
     <Splitter pane="chat"/>
     <Chat key={room.roomId} lines={room.chat} self={room.self} send={send}/>

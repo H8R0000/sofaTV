@@ -59,8 +59,6 @@ header>.brand { margin-right:auto }
 .peopleCard,.chatCard { padding:14px; min-width:0; min-height:0; background:var(--fill); border:1px solid var(--line); border-radius:3px }
 .peopleCard { overflow:auto; container-type:size }
 .roomDevices { display:contents }
-.peopleCard .member.presenceRow { margin:0; padding:8px 9px; gap:10px }
-.peopleCard .presenceRow i { border-color:var(--fill) }
 .peopleCard .person .avatar { width:36px; height:36px }
 .peopleCard .person { font-size:15px; font-weight:600 }
 .peopleCard .talking .camera { outline:2px solid var(--online); outline-offset:-2px }
@@ -76,10 +74,8 @@ header>.brand { margin-right:auto }
 .cameraTile[aria-pressed=true] svg { background:var(--accent); color:var(--base) }
 .roomLayout:has(>.cameraStage)>.stage:not(.cameraStage) { display:none !important }
 .cameraStage .screen .camera { max-height:none; height:0; aspect-ratio:auto; margin:0; background:black }
-.roomPanel h2 { display:flex; align-items:center; gap:9px }
-.roomPanel h2 { font-size:17px; margin-bottom:14px }
+.chatHeader h2 { display:flex; align-items:center; gap:9px; font-size:17px; margin-bottom:14px }
 .roomPanel h2 svg,.chatLog strong { color:var(--accent) }
-.roomPanel h2 span { margin-left:auto }
 .person { flex:1; min-width:0; padding:8px 9px; gap:10px; text-align:left; font-size:14px; font-weight:500; color:var(--text) }
 .person svg { color:var(--muted) }
 .person:disabled { opacity:1; background:transparent }

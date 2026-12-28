@@ -112,12 +112,11 @@ p.notice { width:420px; margin:0; color:#fff; text-shadow:0 1px 5px #000; line-h
   .roomLayout:not(:fullscreen):has(.screen) { align-items:stretch }
   .roomLayout:not(:fullscreen) .stage:has(.screen) { display:flex; flex-direction:column; min-height:0; padding:0; background:var(--fill) }
   .roomLayout:not(:fullscreen) .stage .screen { flex:1 1 0; height:auto; min-height:300px; border-radius:0 }
-  .roomLayout:not(:fullscreen):has(.screen) :is(.bar,.peopleCard h2) {
+  .roomLayout:not(:fullscreen):has(.screen) .bar {
     height:60px; padding:0 14px; margin:0; background:var(--fill); border-bottom:1px solid var(--line)
   }
   .roomLayout:not(:fullscreen) .bar { border-radius:0 }
   .roomLayout:not(:fullscreen) .bar h1 { font-size:18px }
-  .roomLayout:not(:fullscreen):has(.screen) .peopleCard h2 { margin:-14px -14px 10px }
   .roomLayout:not(:fullscreen) .controls { padding:8px 18px 14px }
   .roomLayout:not(:fullscreen) .controls .row { min-height:52px; margin-top:0 }
 }

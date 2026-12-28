@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { withNicknames } from './room.ts'
 import type { Signal } from './Voice'
 import { savedAvatar } from '../app/Appearance'
 import { type Snapshot, isNewer, localPlayback } from '../../../shared/playback.ts'
@@ -80,5 +81,21 @@ export function useRoom(setError: (message: string) => void,library:boolean,voic
     if (socket.current?.readyState === WebSocket.OPEN) socket.current.send(JSON.stringify(message))
   }
 
-  return {room, signal, socket, send}
+  const prefix='sofaTV.nickname.'+(room?.profileId ?? room?.self)+'.'
+  const [revision,refresh]=useState(0)
+  useEffect(()=>{
+    function sync(event:StorageEvent) {
+      if (!event.key || event.key.startsWith(prefix)) refresh(n=>n+1)
+    }
+    window.addEventListener('storage',sync)
+    return ()=>window.removeEventListener('storage',sync)
+  },[prefix])
+  const display=useMemo(()=>room && withNicknames(room,id=>localStorage.getItem(prefix+id)),[room,prefix,revision])
+  function rename(id:string,value:string) {
+    const name=value.trim().slice(0,24)
+    if (name) localStorage.setItem(prefix+id,name)
+    else localStorage.removeItem(prefix+id)
+    refresh(n=>n+1)
+  }
+  return {room:display, profiles:room?.presence, rename, signal, socket, send}
 }

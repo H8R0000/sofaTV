@@ -16,6 +16,31 @@ export function dialTargets(room:DialRoom) {
   return room.presence?.filter(person=>canDial(room,person)) ?? []
 }
 
+export function withNicknames<T extends Pick<Snapshot,'self'|'profileId'|'presence'|'members'|'names'|'chat'>>(
+  room:T, read:(id:string)=>string|null
+) {
+  const me=room.profileId ?? room.self
+  const aliases=new Map<string,string|null>()
+  const calls=new Map<string,string>()
+  function nickname(id:string) {
+    if (id===me) return
+    if (!aliases.has(id)) aliases.set(id,read(id))
+    return aliases.get(id)
+  }
+  const presence=room.presence?.map(person=>{
+    const name=nickname(person.id)
+    if (!name) return person
+    if (person.callId) calls.set(person.callId,name)
+    return {...person,name}
+  })
+  const names=room.names.map((name,i)=>calls.get(room.members[i]) ?? name)
+  const chat=room.chat.map(line=>{
+    const name=line.profileId ? nickname(line.profileId) : calls.get(line.author)
+    return name ? {...line,name} : line
+  })
+  return {...room,presence,names,chat}
+}
+
 export function catalogTab(tab:string) {
   return tab==='library' || tab==='history' || tab==='downloads' ? tab : null
 }
