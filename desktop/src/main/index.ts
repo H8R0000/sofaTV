@@ -34,8 +34,9 @@ async function start() {
     register(true)
   }
   const themes=new WeakMap<BrowserWindow,string>()
+  const viewerTheme=(viewer?:BrowserWindow)=>(viewer && themes.get(viewer)) ?? 'snow'
   const media = setupMedia(session.defaultSession, join(app.getPath('userData'), 'permissions.json'),settings,{
-    theme:viewer=>themes.get(viewer) ?? 'blueberry',
+    theme:viewerTheme,
     changeServer:local ? undefined : changeServer,
     updates:()=>void openUpdates(),
     version:()=>available
@@ -92,13 +93,13 @@ async function start() {
     if (version === available) return
     available = version
     launcher?.webContents.send('version', version)
-  })
+  }, () => viewerTheme(currentViewer))
 
   function createViewer(origin: string) {
     const windows=process.platform==='win32'
     const controls={color:'#00000000',symbolColor:'#fff7fd',height:30}
     const viewer = new BrowserWindow({
-      width: 1280, height: 820, show: false, backgroundColor: '#171620',
+      width: 1280, height: 820, show: false, backgroundColor: '#0a1130',
       titleBarStyle:windows ? 'hidden' : 'default',
       titleBarOverlay:windows ? controls : false,
       webPreferences:{...webPreferences,preload:join(import.meta.dirname,'../windows/viewer/preload.cjs')}
@@ -130,7 +131,7 @@ async function start() {
     // Первая тема приходит при загрузке страницы, до назначения currentViewer.
     contents.ipc.on('viewer-theme',(event,theme)=>{
       if (event.senderFrame!==contents.mainFrame || URL.parse(contents.getURL())?.origin!==origin) return
-      if (typeof theme!=='string' || !['classic','blueberry','aurora','lagoon','mandarin','sakura'].includes(theme)) return
+      if (typeof theme!=='string' || !['classic','blueberry','aurora','lagoon','mandarin','sakura','snow'].includes(theme)) return
       themes.set(viewer,theme)
       if (windows) viewer.setTitleBarOverlay({symbolColor:theme==='sakura' ? '#321f34' : controls.symbolColor})
     })
@@ -167,7 +168,7 @@ async function start() {
 
   function openLauncher(currentOrigin?: string) {
     const window = new BrowserWindow({
-      width: 528, height: 296, useContentSize:true, show:false, resizable: false, backgroundColor: '#201b2d',
+      width: 528, height: 296, useContentSize:true, show:false, resizable: false, backgroundColor: '#151f40',
       webPreferences: { ...webPreferences, preload: join(import.meta.dirname, '../windows/launcher/preload.cjs') }
     })
     launcher = window

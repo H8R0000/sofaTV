@@ -1,29 +1,30 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="snow">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; script-src 'self'; style-src 'unsafe-inline'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'none'">
   <script type="module" src="./scene.js"></script>
+  <link rel="stylesheet" href="../../assets/palette.css">
   <title>SofaTV</title>
   <style>
     @font-face { font-family: Plex; src: url(../../assets/fonts/plex400.ttf) }
     @font-face { font-family: Plex; font-weight: 600; src: url(../../assets/fonts/plex600.ttf) }
     html { overflow:hidden }
-    body { display:flow-root; margin: 0; background: #201b2d; color: #faf8ff; font: 15px/1.4 Plex, sans-serif }
+    body { display:flow-root; margin: 0; background: var(--side); color: var(--text); font: 15px/1.4 Plex, sans-serif }
     canvas { display:block; width:100%; image-rendering:pixelated }
     header { display:flex; align-items:center; gap:10px; margin:16px 24px }
     h1 { margin:0; font-size:22px; font-weight:600 }
     header img { width:32px }
     form { margin:0 24px 20px }
     input, button { border-radius: 3px; padding: 10px 14px; font: inherit }
-    input { width: 100%; box-sizing: border-box; margin-top: 8px; background: #242331; border: 1px solid #555367; color: inherit }
-    :focus-visible { outline: 2px solid #ff7991 }
-    p { margin: 10px 0; color: #ffabbc }
+    input { width: 100%; box-sizing: border-box; margin-top: 8px; background: var(--fill); border: 1px solid var(--line); color: inherit }
+    :focus-visible { outline: 2px solid var(--accent) }
+    p { margin: 10px 0; color: var(--danger) }
     p:empty { display:none }
     .connecting form, .connecting #updates { display:none }
-    #status { display:flex; align-items:center; gap:10px; margin-left:auto; color:#e4d8ff }
+    #status { display:flex; align-items:center; gap:10px; margin-left:auto; color:var(--muted) }
     #signal { display:flex; gap:3px; align-items:center }
-    #signal i { width:4px; height:12px; background:#ff7991 }
+    #signal i { width:4px; height:12px; background:var(--accent) }
     #signal i:nth-child(2) { height:18px; animation-delay:.15s }
     #signal i:last-child { animation-delay:.3s }
     @media (prefers-reduced-motion:no-preference) {
@@ -31,21 +32,21 @@
       @keyframes pulse { 0%, 70%, 100% { transform:scaleY(.35) } 35% { transform:scaleY(1) } }
     }
     #retry:not([hidden]) { display:flex; align-items:center; justify-content:space-between;
-      margin:0 24px 16px; padding-top:12px; border-top:1px solid #ffffff1a; color:#cfc1e4;
+      margin:0 24px 16px; padding-top:12px; border-top:1px solid var(--line); color:var(--muted);
       font-variant-numeric:tabular-nums }
-    #cancel { padding:7px 12px; background:#382d49; color:inherit }
+    #cancel { padding:7px 12px; background:var(--raise); color:inherit }
     body:not(.connecting) #status { display:none }
-    button { border: none; background: #ff7991; color: #22131d; font-weight: 600; cursor: pointer }
+    button { border: none; background: var(--accent); color: var(--ink); font-weight: 600; cursor: pointer }
     button:hover { filter: brightness(1.12) }
     button:disabled { opacity: .6 }
     #change { background: transparent; color: inherit }
-    #updates { margin-left: auto; padding: 6px; background: transparent; color: #d7c6f4; font-size:14px }
+    #updates { margin-left: auto; padding: 6px; background: transparent; color: var(--cool); font-size:14px }
   </style>
 </head>
 <body class="connecting">
   <canvas width="264" height="116" aria-hidden="true"></canvas>
   <header>
-    <img src="../../assets/owl44.svg" alt=""><h1>SofaTV</h1>
+    <img src="../../assets/snow-owl.svg" alt=""><h1>SofaTV</h1>
     <span id="status" role="status"><span id="signal" aria-hidden="true"><i></i><i></i><i></i></span>Подключаемся…</span>
     <button id="updates">Обновления</button>
   </header>

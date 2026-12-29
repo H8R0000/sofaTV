@@ -7,7 +7,8 @@ window.addEventListener('DOMContentLoaded', () => {
   }).observe(document.body)
 })
 
-ipcRenderer.on('state', (_, current: string, state: UpdateState) => {
+ipcRenderer.on('state', (_, current: string, state: UpdateState, theme: string) => {
+  document.documentElement.dataset.theme = theme
   const action = document.querySelector<HTMLButtonElement>('#action')!
   const hint = document.querySelector('p')!
   document.querySelector('#version')!.textContent = 'v' + current

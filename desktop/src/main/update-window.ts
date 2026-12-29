@@ -4,7 +4,7 @@ import type { ElectronHttpExecutor } from 'electron-updater/out/electronHttpExec
 import { join } from 'node:path'
 import { createUpdates, releases, type UpdateState } from './updates.ts'
 
-export function setupUpdates(onVersion: (version?: string) => void) {
+export function setupUpdates(onVersion: (version?: string) => void, theme = () => 'snow') {
   let window: BrowserWindow | undefined
   let notice: Notification | undefined
   const { autoUpdater } = updater
@@ -46,16 +46,17 @@ export function setupUpdates(onVersion: (version?: string) => void) {
   })
 
   function send(state: UpdateState) {
-    window?.webContents.send('state', app.getVersion(), state)
+    window?.webContents.send('state', app.getVersion(), state, theme())
   }
 
   async function open() {
     if (window) {
+      send(app.isPackaged ? updates.state : { phase: 'dev' })
       if (window.isMinimized()) window.restore()
       return window.focus()
     }
     const panel = new BrowserWindow({
-      width: 420, height: 150, useContentSize: true, show: false, resizable: false, backgroundColor: '#201b2d',
+      width: 420, height: 150, useContentSize: true, show: false, resizable: false, backgroundColor: '#151f40',
       webPreferences: {
         sandbox: true, contextIsolation: true, nodeIntegration: false,
         preload: join(import.meta.dirname, '../windows/updates/preload.cjs')

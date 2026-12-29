@@ -1,29 +1,30 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-theme="snow">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'">
+  <link rel="stylesheet" href="../../assets/palette.css">
   <title>Обновления SofaTV</title>
   <style>
     @font-face { font-family: Plex; src: url(../../assets/fonts/plex400.ttf) }
     @font-face { font-family: Plex; font-weight: 600; src: url(../../assets/fonts/plex600.ttf) }
-    html { overflow: hidden; background: radial-gradient(ellipse at 0 0, #402842, transparent 70%), #201b2d }
-    body { margin: 0; padding: 18px 22px; color: #fff7fd; font: 14px/19px Plex, sans-serif }
+    html { overflow: hidden; background: radial-gradient(ellipse at 0 0, var(--wash), transparent 70%), var(--side) }
+    body { margin: 0; padding: 18px 22px; color: var(--text); font: 14px/19px Plex, sans-serif }
     header, footer { display: flex; gap: 12px; align-items: center }
     header { font-size: 19px; font-weight: 600; gap: 9px }
-    #version { margin-left: auto; font-size: 14px; color: #d7c6f4 }
+    #version { margin-left: auto; font-size: 14px; color: var(--cool) }
     h1 { margin: 14px 0 0; font-size: 18px; line-height: 23px }
-    p { margin: 5px 0 0; color: #c0b5cd }
+    p { margin: 5px 0 0; color: var(--muted) }
     p:empty { display: none }
-    progress { display: block; width: 100%; margin: 6px 0; accent-color: #ff7999 }
+    progress { display: block; width: 100%; margin: 6px 0; accent-color: var(--accent) }
     footer { justify-content: flex-end; margin-top: 16px; gap: 8px }
-    button { padding: 8px 14px; border: 0; border-radius: 5px; background: #372d48; color: inherit; font: 600 14px/19px Plex, sans-serif; cursor: pointer }
-    #action { color: #280f20; background: #ff7999 }
+    button { padding: 8px 14px; border: 0; border-radius: 5px; background: var(--raise); color: inherit; font: 600 14px/19px Plex, sans-serif; cursor: pointer }
+    #action { color: var(--ink); background: var(--accent) }
     button:hover { filter: brightness(1.13) }
   </style>
 </head>
 <body>
-  <header><img src="../../assets/owl44.svg" width="32" height="32" alt="">SofaTV<span id="version"></span></header>
+  <header><img src="../../assets/snow-owl.svg" width="32" height="32" alt="">SofaTV<span id="version"></span></header>
   <h1 role="status">Проверяем обновления…</h1>
   <p></p>
   <footer><button id="close">Закрыть</button><button id="action" hidden></button></footer>

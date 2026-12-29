@@ -49,14 +49,19 @@ export function drawLake(ctx:CanvasRenderingContext2D,t:number,scene:Scene|'logo
    const blink=t%4.7>4.53
    for(let j=0;j<20;j++)for(let i=0;i<20;i++){
      const x=112+2*i,y=56+j*2
-     let c=owl[j][i]==='#'?(j<5?'#ff95ac':j<15?'#ff7999':'#fb5e87'):'#271735'
-     if(j===0||j===1)c='#ffafbd'
-     if(owl[j][i]==='o')c='#ff9cb0'
+     let c=owl[j][i]==='#'?(j<14?'#84c7ff':'#ac96ff'):'#192351'
+     if(owl[j][i]==='o')c='#f6fcff'
      if(j<5&&owl[j][i]===' ')continue
      if(j>=10&&owl[j][i]===' '&&(i<2||i>17)&&j!==15&&j!==16)continue
-     if(blink&&j>=5&&j<=9&&i>=2&&i<=17)c=j===8&&(i<8||i>11)?'#291831':'#ff7999'
+     if(blink&&j>=5&&j<=9&&i>=2&&i<=17)c=j===8&&(i<8||i>11)?'#192351':'#84c7ff'
      box(x,y,2,2,c)
    }
+   box(130,74,4,4,'#ffbe54')
+   box(114,54,36,6,'#4987ff');box(118,50,32,5,'#66aaff')
+   box(124,48,20,4,'#98efff');box(148,52,6,6,'#66aaff')
+   box(110,58,42,6,'#f3fcff');box(112,62,38,2,'#d0e7ff')
+   box(152,54,6,10,'#f3fcff');box(150,56,10,6,'#f3fcff')
+   star(130,54,'#ffffff')
   }
 
    gradient(0,81,['#18152e','#2a2152','#593278','#bc548b','#ffab85'])
@@ -185,7 +190,7 @@ export function sofaPose(previous:Scene,scene:Scene,seconds:number) {
 }
 
 export function drawSofa(ctx:CanvasRenderingContext2D,t:number,scene:Scene,pose?:ReturnType<typeof sofaPose>,
-  reaction?:{second:boolean,happy:boolean,hop:number,progress:number}) {
+  reaction?:{second:boolean,happy:boolean,hop:number,progress:number},winter=false) {
   const style=pose?'aurora':'lake'
   function box(x:number,y:number,w:number,h:number,c:string){ctx.fillStyle=c;ctx.fillRect(floor(x),floor(y),w,h)}
   const {ink,shadow,fold,fabric,trim,shine,back,seat,arm,left,right}=sofaColors[style]
@@ -217,6 +222,32 @@ export function drawSofa(ctx:CanvasRenderingContext2D,t:number,scene:Scene,pose?
      box(a+2,91,6,3,arm[4])
    }
   }
+  function winterHat(second:boolean) {
+    ctx.save()
+    // Помпоны направлены наружу, даже когда совушки сидят вплотную.
+    if(second)ctx.scale(-1,1)
+    const rim=second?'#6958bb':'#4357a8'
+    const wool=second?'#a48af5':'#779fff'
+    const highlight=second?'#c9b5ff':'#a3d4ff'
+    for(let j=0;j<10;j++) {
+      const w=[4,7,9,10,11,12,12,13,13,13][j]
+      const a=Math.min(0,j-6)
+      box(a-w,j-36,2*w,1,ink)
+      if(j===0)continue
+      box(a-w+1,j-36,2*w-2,1,rim)
+      box(a-w+2,j-36,w+3,1,wool)
+      if(j<6)box(a-w+3,j-36,w-1,1,highlight)
+    }
+    for(let i=-12;i<12;i++){
+      const y=-28+Math.floor(Math.abs(i)*.16)
+      box(i,y,1,5,ink)
+      box(i,y+1,1,3,i%4===0?'#c1d5ff':'#eef7ff')
+      box(i,y+1,1,1,'#fff')
+    }
+    box(-17,-31,6,5,ink);box(-16,-32,4,7,ink)
+    box(-16,-30,4,4,'#c9daff');box(-15,-31,3,4,'#fff')
+    ctx.restore()
+  }
   function bird(x:number,y:number,second:boolean,look:number,sleep:boolean){
    const [edge,dark,base,light,cream]=second?right:left
    const joy=reaction?.second===second && reaction.happy ? reaction : undefined
@@ -247,11 +278,11 @@ export function drawSofa(ctx:CanvasRenderingContext2D,t:number,scene:Scene,pose?
    const bob=sleep?2:Math.round(.6*sin(2*t+(second?1:0)))
    ctx.translate(0,bob)
    disk(-14,-26,28,19,ink)
-   for(let row=0; row<8;row++){
+   if(!winter)for(let row=0; row<8;row++){
     r(-14,-30+row,2+row*2,1,ink);r(12-row*2,-30+row,2+row*2,1,ink)
    }
    disk(-13,-25,26,17,base)
-   for(let row=0;row<6;row++){
+   if(!winter)for(let row=0;row<6;row++){
     r(-13,-28+row,1+row*2,1,base);r(12-row*2,-28+row,1+row*2,1,base)
     r(-13,-28+row,2,1,light);r(11,-28+row,2,1,light)
    }
@@ -271,12 +302,13 @@ export function drawSofa(ctx:CanvasRenderingContext2D,t:number,scene:Scene,pose?
     r(a+d*3-2,-12,4,2,second?'#f499b1':'#ff9194')
    }
    r(-2,-15,4,3,'#9f4843');r(-2,-15,4,2,'#ffbc5f');r(-1,-13,2,2,'#ff974f')
-   if(second){
+   if(winter)winterHat(second)
+   else if(second){
     r(7,-26,2,5,'#ffcc6d');r(5,-24,6,1,'#fff0a7');r(7,-25,2,3,'#fff1ae')
    }
    if(joy){
      const side=second?1:-1
-     const h=-36-Math.round(joy.progress*14)
+     const h=(winter?-43:-36)-Math.round(joy.progress*14)
      ctx.globalAlpha=Math.min(1,(1-joy.progress)*3.5)
      heart(side*8-4,h)
      for(const d of [-1,1]){
@@ -310,7 +342,7 @@ export function drawSofa(ctx:CanvasRenderingContext2D,t:number,scene:Scene,pose?
    couch(w,true)
    if(scene==='call'){
      const rise=pose?.heart ?? 1
-     const y=44+Math.round(9*(1-rise)+sin(t*2))
+     const y=(winter?39:44)+Math.round(9*(1-rise)+sin(t*2))
      ctx.save()
      ctx.globalAlpha=rise
      heart(128,y)

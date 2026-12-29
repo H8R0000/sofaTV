@@ -71,7 +71,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   const icon=document.createElement('canvas')
   icon.width=icon.height=32
   const owl=new Image()
-  owl.src='../../assets/owl16.svg'
+  owl.src='../../assets/snow-owl.svg'
   let png=''
   try {
     await owl.decode()

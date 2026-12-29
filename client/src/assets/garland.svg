@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="216" height="38" viewBox="0 0 216 38" preserveAspectRatio="none">
+  <style>
+    @media (prefers-reduced-motion:no-preference) {
+      .bulbs > use { animation: twinkle 4.7s ease-in-out infinite }
+      .bulbs > use:nth-child(2n) { animation-delay:-2.7s }
+      .bulbs > use:nth-child(3n) { animation-duration:3.8s; animation-delay:-1.3s }
+      .bulbs > use:nth-child(5n) { animation-delay:-3.8s }
+      @keyframes twinkle { 0%,100% { opacity:1 } 50% { opacity:.64 } }
+    }
+  </style>
+  <defs>
+    <radialGradient id="gold">
+      <stop stop-color="#ffce72"/><stop offset=".4" stop-color="#ff9e38" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#ff8d24" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="ice">
+      <stop stop-color="#92e2ff"/><stop offset=".4" stop-color="#529fff" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#406bff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="lilac">
+      <stop stop-color="#ffcaff"/><stop offset=".4" stop-color="#c385ff" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#b768ff" stop-opacity="0"/>
+    </radialGradient>
+    <g id="bulb" shape-rendering="crispEdges">
+      <path d="M-1 0h2v4h2v3h-6V4h2Z" fill="#141937"/>
+      <path d="M-3 6h6v2h1v7h-8V8h1Z" fill="currentColor"/>
+      <path d="M-2 8h4v6h-4Z" fill="#fff" opacity=".6"/>
+      <path d="M-2 8h2v4h-2Z" fill="#fff"/>
+    </g>
+    <g id="a"><circle cy="11" r="15" fill="url(#gold)"/><use href="#bulb" color="#ffba58"/></g>
+    <g id="b"><circle cy="11" r="14" fill="url(#ice)"/><use href="#bulb" color="#77c4ff"/></g>
+    <g id="c"><circle cy="11" r="14" fill="url(#lilac)"/><use href="#bulb" color="#d398ff"/></g>
+  </defs>
+  <path d="M0 3Q108 25 216 3" fill="none" stroke="#080f2b" stroke-width="3"/>
+  <path d="M0 2Q108 24 216 2" fill="none" stroke="#737fb2"/>
+  <path d="M0 0h3v5H0M216 0h-3v5h3" fill="#a9b5ed"/>
+  <g class="bulbs">
+    <use href="#a" x="14" y="5"/><use href="#b" x="41" y="9"/>
+    <use href="#a" x="68" y="12"/><use href="#c" x="95" y="13"/>
+    <use href="#b" x="121" y="13"/><use href="#a" x="148" y="12"/>
+    <use href="#b" x="175" y="9"/><use href="#c" x="202" y="5"/>
+  </g>
+</svg>

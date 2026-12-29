@@ -8,7 +8,7 @@ app.whenReady().then(async () => {
   const win = new BrowserWindow({ show: false })
   await win.loadURL('data:text/html,<canvas width="264" height="116"></canvas>')
   const scene = readFileSync('dist/assets/lake.js').toString('base64')
-  const logo = readFileSync('dist/assets/owl44.svg').toString('base64')
+  const logo = readFileSync('dist/assets/snow-owl.svg').toString('base64')
   const images = await win.webContents.executeJavaScript(`(async () => {
     const { drawLake } = await import('data:text/javascript;base64,${scene}')
     const ctx = document.querySelector('canvas').getContext('2d')

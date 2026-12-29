@@ -35,7 +35,8 @@
 .petChoices button:is(:hover,[aria-pressed=true]) .avatar { outline:2px solid var(--accent); outline-offset:3px }
 .petChoices svg { position:absolute; bottom:-2px; right:-2px; padding:3px; width:21px; height:21px;
   border-radius:50%; background:var(--accent); color:var(--ink); stroke-width:3; border:2px solid var(--base) }
-.themeChoices { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:10px }
+.themeChoices { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px }
+.themeChoices button:has(.themeSample[data-theme=snow]) { grid-column:span 2 }
 .themeChoices button { display:grid; gap:0; background:var(--fill); border:1px solid var(--line); padding:0; overflow:hidden; font-weight:500 }
 .themeChoices button:hover { border-color:var(--muted) }
 .themeChoices button[aria-pressed=true] { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent) }
@@ -59,8 +60,9 @@
   background:radial-gradient(ellipse 48% 52% at 30% 42%,#774aea30,transparent),
     radial-gradient(ellipse 49% 54% at 72% 45%,#307bfa2e,transparent),var(--base)
 }
-@container (max-width:625px) {
+@container (max-width:480px) {
   .themeChoices { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .themeChoices button:has(.themeSample[data-theme=snow]) { grid-column:1/-1 }
 }
 @container (max-width:580px) {
   .petChoices { grid-template-columns:repeat(4,minmax(0,56px)); max-width:340px; gap:18px }

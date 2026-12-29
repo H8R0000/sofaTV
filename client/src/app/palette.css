@@ -15,6 +15,12 @@
  --line:#b7c5ff26;--online:#76dfdf;--danger:#ff93a5;--wash:#183662;--air:#32275d;
  --aurora:linear-gradient(112deg,#c1a6ff 0%,#a5adff 52%,#82d6ff 100%);
 }
+[data-theme="snow"] {
+ --base:#0a1130;--side:#151f40;--fill:#192648;--raise:#263960;--active:#354f85;
+ --text:#f4f8ff;--muted:#b9c9e8;--accent:#b4e5ff;--ink:#0c1b39;--cool:#a6d9ff;--third:#ffda99;
+ --line:#b6cdf62b;--online:#9ddcff;--danger:#ff99b8;--wash:#233f80;--air:#353873;
+ --frost:linear-gradient(112deg,#c9d8ff,#b1e6ff 67%,#9ddaff);
+}
 [data-theme="lagoon"] {
  --base:#0b1821;--side:#112735;--fill:#142d3b;--raise:#1c3947;--active:#1c4955;
  --text:#f0faff;--muted:#a9c5d5;--accent:#58e0cb;--ink:#052926;--cool:#86c5ff;--third:#ffb781;

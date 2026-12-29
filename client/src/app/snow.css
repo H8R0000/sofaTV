@@ -1,0 +1,60 @@
+/* Тёплые лампочки остаются за пределами кадра и не перехватывают мышь. */
+:root[data-theme=snow] {
+  --lights:url('../assets/garland.svg') center top / 216px 100% round no-repeat;
+}
+.themeSample[data-theme=snow] {
+  background:radial-gradient(ellipse at 70% 105%,#7582d2,transparent 65%),var(--base)
+}
+.themeSample[data-theme=snow]::before {
+  inset:0 0 auto; height:30px; background:url('../assets/garland.svg') center top / 100% 100% no-repeat
+}
+.themeSample[data-theme=snow]::after { background:var(--frost); inset:66% 38% 14% }
+:root[data-theme=snow] :is(.primary,.upload,.homeJoin) { background-image:var(--frost) }
+:root[data-theme=snow] :is(.brand,.sofaTitleBar)::before {
+  mask:none; background:url(/snow-owl.svg) center/contain no-repeat
+}
+:root[data-theme=snow] :is(.brand,.sofaTitleBar)::after {
+  content:'❄︎'; margin-left:4px; font:normal min(.85em,18px)/1 "Segoe UI Symbol",sans-serif; color:#d5efff
+}
+:root[data-theme=snow] .navigation:not(.compact) .navHead { position:relative; margin-bottom:40px }
+:root[data-theme=snow] .navigation:not(.compact) .navHead::after {
+  content:''; position:absolute; inset:100% 0 auto; height:34px; background:var(--lights); pointer-events:none
+}
+:root[data-theme=snow] .navigation nav [aria-current] {
+  position:relative; background:linear-gradient(110deg,#3b568e,#2c4372)
+}
+:root[data-theme=snow] .navigation nav [aria-current]::after {
+  content:''; position:absolute; inset:0 0 auto; height:7px; pointer-events:none;
+  background:url('../assets/snow-cap.svg') repeat-x; border-radius:3px 3px 0 0
+}
+:root[data-theme=snow] .stage.emptyRoom {
+  position:relative; padding-top:max(44px,5vh);
+  background:radial-gradient(ellipse 75% 64% at 50% 40%,#293c76,transparent),var(--base)
+}
+:root[data-theme=snow] .emptyRoom::before,
+:root[data-theme=snow] .workspace:has(>.shelf,>.settings)::before {
+  content:''; display:block; height:38px; background:var(--lights); pointer-events:none
+}
+:root[data-theme=snow] .emptyRoom::before { position:absolute; inset:0 0 auto }
+:root[data-theme=snow] .workspace>.shelf { padding-top:14px }
+:root[data-theme=snow] .workspace>.settings { margin-top:14px }
+:root[data-theme=snow] .workspace:has(>.shelf,>.settings) {
+  background:
+    radial-gradient(circle at 30px 24px,#e6f4ff4a 1px,transparent 1.6px) 0 0 / 151px 163px,
+    radial-gradient(circle at 93px 61px,#bccbff33 1.5px,transparent 2px) 0 0 / 193px 221px,
+    radial-gradient(ellipse at 70% 0,#223974,transparent 580px),var(--base)
+}
+@media (prefers-reduced-motion:no-preference) {
+  :root[data-theme=snow] .workspace:has(>.shelf) { animation:librarySnow 32s linear infinite }
+  @keyframes librarySnow { to { background-position:0 326px,0 221px,0 0 } }
+}
+/* Зарезервированная полоса над разделителем, вне прокрутки участников. */
+:root[data-theme=snow] .roomLayout:not(:fullscreen) .peopleCard { grid-area:1/1; margin-bottom:36px }
+:root[data-theme=snow] .roomLayout:not(:fullscreen) .roomPanel::before {
+  content:''; grid-area:1/1; align-self:end; height:34px; margin:0 14px;
+  background:var(--lights); pointer-events:none
+}
+:root[data-theme=snow] .roomLayout:not(:fullscreen) .roomPanel { background:var(--fill) }
+@media (max-width:980px) {
+  :root[data-theme=snow] .livingRoom { width:min(100%,624px,76dvh) }
+}

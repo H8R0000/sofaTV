@@ -10,7 +10,7 @@ module.exports = {
   directories: { output: personal ? 'release' : 'release/public' },
   files: ['dist/main/**/*.js', '!dist/**/*.test.js', 'dist/windows/**/*', 'dist/assets/**/*'],
   extraResources: personal ? [{ from: preset, to: 'desktop-server.txt' }] : [],
-  win: { icon: '../client/public/owl44.svg' },
+  win: { icon: '../client/public/snow-owl.svg' },
   nsis: {
     artifactName: 'sofaTV-Setup.exe',
     oneClick: false,

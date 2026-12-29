@@ -15,6 +15,8 @@ export function EmptyRoom({room,send,link,progress,voicePanel}:{
   room:Snapshot,send:(message:object)=>void,link:()=>void,progress:number|null,voicePanel:(node:HTMLDivElement|null)=>void
 }) {
   const canvas=useRef<HTMLCanvasElement>(null)
+  const winter=document.documentElement.dataset.theme==='snow'
+  const owlTop=winter?52:57
   const scene=couchScene(room.presence ?? [],'room')
   const pair=scene==='pair' || scene==='call'
   const transition=useRef<{from:typeof scene,to:typeof scene,start:number}>({from:scene,to:scene,start:0})
@@ -41,18 +43,18 @@ export function EmptyRoom({room,send,link,progress,voicePanel}:{
       transition.current={from:transition.current.to,to:scene,start:performance.now()/1000}
     const {from,start}=transition.current
     return animateScene(canvas.current!,scene,(ctx,t,current,elapsed)=>{
-      drawLivingRoom(ctx,t,current,elapsed===Infinity?Infinity:t-start,from,{lamp,weather,garland},action)
+      drawLivingRoom(ctx,t,current,elapsed===Infinity?Infinity:t-start,from,{lamp,weather,garland},action,winter)
     })
-  },[scene,lamp,weather,garland,action])
+  },[scene,lamp,weather,garland,action,winter])
   return <section className="stage emptyRoom" aria-label="Комната">
     <div className="livingRoom" role="group" aria-label="Гостиная">
       <canvas ref={canvas} width="208" height="124" aria-hidden="true"/>
       <IconButton style={area(15,2,178,18)} label="Сменить цвет гирлянды" onClick={()=>change('garland')}/>
-      <IconButton style={area(47,20,114,49)} label={{clear:'Включить дождь',rain:'Включить снег',snow:'Вернуть ясное небо'}[weather]}
+      <IconButton style={area(47,20,114,49)} label={{clear:'Включить дождь',rain:'Включить снег',snow:winter?'Оставить лёгкий снег':'Вернуть ясное небо'}[weather]}
         onClick={()=>change('window')}/>
       <IconButton style={area(35,44,30,39)} label={lamp?'Выключить торшер':'Включить торшер'} onClick={()=>change('lamp')}/>
-      <IconButton style={area(76,57,28,34)} label="Погладить лавандовую совушку" onClick={()=>react('pet')}/>
-      {pair && <IconButton style={area(104,57,28,34)} label="Погладить голубую совушку" onClick={()=>react('pet',true)}/>}
+      <IconButton style={area(76,owlTop,28,91-owlTop)} label="Погладить лавандовую совушку" onClick={()=>react('pet')}/>
+      {pair && <IconButton style={area(104,owlTop,28,91-owlTop)} label="Погладить голубую совушку" onClick={()=>react('pet',true)}/>}
       <IconButton style={area(49,87,25,27)} label="Угостить попкорном" onClick={()=>react('feed',pair && nextOwl.current)}/>
       <IconButton style={area(133,76,45,38)} label="Открыть медиатеку" onClick={()=>{location.hash='/library'}}/>
     </div>

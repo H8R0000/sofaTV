@@ -13,7 +13,7 @@ for (const window of readdirSync('src/windows', { withFileTypes: true })) {
   copy(join('src', page), join('dist', page))
 }
 
-for (const asset of ['owl16.svg', 'owl44.svg', 'fonts/plex400.ttf', 'fonts/plex600.ttf', 'fonts/plex-OFL.txt']) {
+for (const asset of ['snow-owl.svg', 'fonts/plex400.ttf', 'fonts/plex600.ttf', 'fonts/plex-OFL.txt']) {
   copy(join('../client/public', asset), join('dist/assets', asset))
 }
 

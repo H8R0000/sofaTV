@@ -9,7 +9,7 @@ test('manual release requires a newer stable version and notes',()=>{
   }
   assert.throws(()=>plan('0.12.0','  ',versions,[]))
   assert.equal(plan('0.12.0','Notes',versions,['client/src/app/App.tsx']),false)
-  for (const path of ['desktop/src/main/index.ts','desktop/package-lock.json','client/src/app/lake.ts','client/src/app/palette.css','client/public/fonts/plex400.ttf']) {
+  for (const path of ['desktop/src/main/index.ts','desktop/package-lock.json','client/src/app/lake.ts','client/src/app/palette.css','client/public/fonts/plex400.ttf','client/public/snow-owl.svg']) {
     assert.equal(plan('0.12.0','Notes',versions,[path]),true)
   }
 })

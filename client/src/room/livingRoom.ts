@@ -25,7 +25,7 @@ export function owlReaction(action:OwlAction,seconds:number,second=false) {
 
 // Один шаг сетки соответствует одному пикселю исходной иллюстрации.
 export function drawLivingRoom(ctx:CanvasRenderingContext2D,t:number,scene:Scene,elapsed=Infinity,previous:Scene=scene,
-  ambience=initialAmbience,action?:OwlEvent) {
+  ambience=initialAmbience,action?:OwlEvent,winter=false) {
   const phase=t*PI/6
   const screen=.5+.3*sin(phase*4)+.2*sin(phase*7)
   const pair=scene==='pair' || scene==='call'
@@ -113,11 +113,16 @@ export function drawLivingRoom(ctx:CanvasRenderingContext2D,t:number,scene:Scene
       const y=41+random(20)
       box(x,y,w,73-y,random(2)?'#211b4c':'#2d2864')
       box(x,y,2,73-y,'#41387b')
-      box(x,y,w,1,'#9382e1')
+      box(x,y,w,1,winter?'#8ba4ee':'#9382e1')
+      if(winter) {
+        box(x,y-1,w,1,'#d7eaff')
+        box(x+1,y-2,w-3,1,'#f3fcff')
+      }
       if(w>8) {
         box(x+2,y-2,w-5,2,'#262058')
         box(x+4,y-6,1,5,night)
         box(x+4,y-6,1,1,'#ff9b72')
+        if(winter)box(x+2,y-3,w-5,1,'#f1faff')
       }
       for(let yy=y+3;yy<72;yy+=4)for(let xx=x+2;xx<x+w-1;xx+=3){
         const n=random(10)
@@ -128,17 +133,21 @@ export function drawLivingRoom(ctx:CanvasRenderingContext2D,t:number,scene:Scene
       x+=w+1
     }
     ctx.globalAlpha=1
-    if(weather!=='clear') {
-      const snow=weather==='snow'
-      box(34,9,140,64,snow?'#899feb36':'#09133970')
+    if(weather!=='clear' || winter) {
+      const snow=weather!=='rain'
+      const light=weather==='clear'
+      box(34,9,140,64,light?'#6a99ff1c':snow?'#899feb36':'#09133970')
       // Два плана осадков. Координаты повторяются за краями оконной рамы.
-      for(let i=0;i<96;i++){
+      for(let i=0;i<(light?48:96);i++){
         const near=i%3===0
-        const speed=snow?(near?13:7):(near?64:42)
+        const speed=light?(near?7:4):snow?(near?13:7):(near?64:42)
         const y=(i*37.31+t*speed)%72
         const x=34+(i*83.73+(snow?4*sin(t+i):18-y*.23))%140
         if(snow) {
-          box(x,5+y,near?2:1,near?2:1,near?'#f2faffdb':'#d6eeff99')
+          if(winter && i%15===0) {
+            box(x-1,5+y,3,1,'#eefaff')
+            box(x,4+y,1,3,'#eefaff')
+          } else box(x,5+y,near?2:1,near?2:1,near?'#f2faffdb':'#d6eeff99')
         }else{
           box(x,5+y,1,near?4:2,near?'#a1cfff83':'#a1cfff4a')
           if(near)box(x-1,9+y,1,2,'#b1daff61')
@@ -150,6 +159,29 @@ export function drawLivingRoom(ctx:CanvasRenderingContext2D,t:number,scene:Scene
       box(x,y,6,1,'#c7daff12')
       box(x+8,y,2,1,'#c7daff12')
       box(x+69,y,3,1,'#ffe5f412')
+    }
+    if(winter) {
+      for(let x=34;x<174;x++){
+        const h=round(2.4+sin(x*.35)+.7*cos(x*.82))
+        box(x,72-h,1,h,'#95adee')
+        box(x,71-h,1,2,'#deefff')
+        if(x%7<3)box(x,71-h,1,1,'#ffffff')
+      }
+      for(const side of [1,-1]){
+        const edge=side===1?49:158
+        for(let i=0;i<14;i++){
+          const tint=i<7?'#daeaffda':'#accdff98'
+          box(edge+i*side,16,1,1+(i*5%3),tint)
+          box(edge,16+i,1+(i*7%3),1,tint)
+          if(i>9)continue
+          const x=edge+i*side
+          box(x,16+i,1,1,'#f4fcff')
+          if(i%3===0) {
+            box(x-1,13+i,3,1,tint)
+            box(x+3*side,15+i,1,3,tint)
+          }
+        }
+      }
     }
     ctx.restore()
   }
@@ -249,6 +281,55 @@ export function drawLivingRoom(ctx:CanvasRenderingContext2D,t:number,scene:Scene
     box(x-4,y+6,8,1,'#ffc586')
   }
 
+  function tree(x:number) {
+    // Ветки нижнего яруса уходят под следующий. Снег лежит на каждой лапе.
+    glow(x,45,33,'#6684ff52')
+    box(x-8,61,17,11,ink)
+    box(x-7,62,15,9,'#895173')
+    box(x-6,64,10,6,'#cb796a')
+    box(x-9,61,19,4,ink)
+    box(x-8,62,17,2,'#ffb97a')
+    box(x-2,56,5,6,wood)
+    for(const [tip,radius] of [[40,20],[34,16],[29,12],[23,8]]) {
+      for(let dx=-radius;dx<=radius;dx++){
+        const d=abs(dx),a=x+dx
+        const y=tip+floor(d*.82)
+        const scallop=round(1.3*cos(d*.88))
+        const end=tip+round(radius*.78)+4+scallop
+        box(a,y,1,end-y+1,ink)
+        if(d===radius)continue
+        box(a,y+1,1,end-y-1,dx<0?'#344d94':'#243463')
+        const depth=2+round(d*.32)+scallop
+        box(a,y+2,1,Math.min(depth,end-y-2),dx<0?'#577ada':'#4657a6')
+        const drift=Math.min(end-1,y+3+round(d*.06)+(d%5===2?2:0))
+        box(a,y+1,1,drift-y,dx<0?'#a1c9ff':'#8c9bef')
+        box(a,y+1,1,drift-y-1,dx<0?'#f2fcff':'#cfdeff')
+      }
+    }
+    for(const [dx,y] of [[-3,33],[6,39],[-8,45],[1,49],[11,54],[-12,56]]) {
+      const a=x+dx
+      box(a,y-3,1,2,gold)
+      box(a-2,y-1,5,3,'#5745b9')
+      box(a-1,y-2,3,5,'#8e73e4')
+      box(a-2,y-1,4,2,'#c7acff')
+      box(a-1,y-1,1,1,'#ffffff')
+    }
+    for(const [dx,y] of [[2,30],[-5,37],[1,40],[-11,49],[8,46],[-4,53],[5,56],[16,57],[-16,58]]) {
+      ctx.globalAlpha=.82+.17*sin(phase*3+dx)
+      glow(x+dx,y,6,'#ffa646cf')
+      box(x+dx-1,y-1,2,2,'#ffcf74')
+      box(x+dx,y-1,1,1,'#fffada')
+    }
+    ctx.globalAlpha=1
+    glow(x,21,11,'#ffac4bc9')
+    for(let i=-5;i<=5;i++){
+      const w=[5,3,2,1,0,0][abs(i)]
+      box(x-w,21+i,2*w+1,1,'#ffbd50')
+    }
+    star(x,21,'#fffce4')
+    box(x-3,21,7,1,'#fff5b4')
+  }
+
   function furniture() {
     // Книжный шкаф, рамка со снимком и свеча.
     box(9,53,31,46,ink);box(11,55,27,42,wood)
@@ -290,12 +371,13 @@ export function drawLivingRoom(ctx:CanvasRenderingContext2D,t:number,scene:Scene
     box(40,64,20,1,lamp?'#ffe694':'#baa8dd')
     if(lamp)glow(50,65,19,'#ffb8449c')
 
-    // Тумба и цветок.
+    // Тумба у окна.
     box(163,73,34,26,ink);box(165,76,30,20,wood)
     box(167,78,26,12,night);books(169,90,6)
     box(166,91,28,5,oak);box(178,92,6,1,gold)
     box(161,72,38,3,ink);box(162,72,36,1,'#d49178')
-    plant(182,59)
+    if(winter)tree(181)
+    else plant(182,59)
     for(let i=0;i<3;i++) {
       box(150+i,70-i*3,15,2,['#7b6dc7','#da9867','#527cb0'][i])
       box(151+i,70-i*3,12,1,'#d8cbff')
@@ -306,7 +388,7 @@ export function drawLivingRoom(ctx:CanvasRenderingContext2D,t:number,scene:Scene
     box(65,99,79,4,'#0b092596')
     ctx.save()
     ctx.translate(-28,3)
-    drawSofa(ctx,t,scene,pose,reaction)
+    drawSofa(ctx,t,scene,pose,reaction,winter)
     ctx.restore()
     // Подлокотник с вязаным пледом и бахромой.
     for(let x=69;x<=81;x++){

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="hat" x2="0.8" y2="1">
+      <stop stop-color="#98efff"/>
+      <stop offset="1" stop-color="#4987ff"/>
+    </linearGradient>
+    <linearGradient id="sofa" x2="0" y2="1">
+      <stop stop-color="#d4caff"/>
+      <stop offset="1" stop-color="#9275ef"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#192351" stroke-width="2.5" stroke-linejoin="round">
+    <path fill="#84c7ff" d="M11 20h42v22q0 12-21 12T11 42Z"/>
+    <path fill="url(#hat)" d="M13 19Q18 2 37 2q17 0 21 13l-6 2-7-5 5 9Z"/>
+    <circle cx="56" cy="16" r="6" fill="#f3fcff"/>
+    <path fill="#f3fcff" d="M12 16Q32 12 50 16q5 1 4 6t-6 4q-16-3-34 0-5 1-5-4t3-6Z"/>
+    <path fill="url(#sofa)" d="M2 42a6 6 0 0 1 12 0v6h36v-6a6 6 0 0 1 12 0v8q0 6-6 7v4h-7l-2-4H17l-2 4H8v-4q-6-1-6-7Z"/>
+  </g>
+  <path fill="#f6fcff" d="m31 5 1.4 3.6L36 10l-3.6 1.4L31 15l-1.4-3.6L26 10l3.6-1.4Z"/>
+  <g fill="#f6fcff">
+    <circle cx="23" cy="34" r="9"/>
+    <circle cx="41" cy="34" r="9"/>
+  </g>
+  <g fill="#101b44">
+    <circle cx="24" cy="34" r="5.6"/>
+    <circle cx="40" cy="34" r="5.6"/>
+  </g>
+  <g fill="white">
+    <circle cx="22" cy="32" r="1.8"/>
+    <circle cx="38" cy="32" r="1.8"/>
+  </g>
+  <path d="M28 39h8l-4 6Z" fill="#ffbe54" stroke="#643e53" stroke-width="1.5" stroke-linejoin="round"/>
+</svg>
